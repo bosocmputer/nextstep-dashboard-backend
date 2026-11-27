@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"strings"
+	"time"
 )
 
 const (
@@ -122,6 +123,51 @@ func BuildQueryPlan(key Key, period Period) (QueryPlan, error) {
 }
 
 func BuildQueryPlanForProjection(key Key, period Period, projection ResultKind) (QueryPlan, error) {
+	plan, err := buildQueryPlanForProjection(key, period, projection)
+	if err != nil || period.Preset != BusinessDay {
+		return plan, err
+	}
+	definition, _ := DefinitionFor(key)
+	if definition.ParameterKind != DateRange {
+		return QueryPlan{}, errors.New("business day requires a date-range report")
+	}
+	start, end, err := businessDayBounds(period)
+	if err != nil {
+		return QueryPlan{}, err
+	}
+	for index := range plan.Steps {
+		query := &plan.Steps[index].Query
+		var applied bool
+		for _, alias := range []string{"h", "a", "cb"} {
+			predicate := alias + ".doc_date between $1::date and $2::date"
+			if strings.Contains(query.SQL, predicate) {
+				// A missing time cannot be assigned to either side of the cutoff.
+				// Fail the query instead of producing a silently incomplete total.
+				stamp := "(" + alias + ".doc_date::date + coalesce(btrim(" + alias + ".doc_time::text), '')::time)"
+				query.SQL = strings.ReplaceAll(query.SQL, predicate, predicate+
+					" and "+stamp+" >= $3::timestamp and "+stamp+" < $4::timestamp")
+				applied = true
+			}
+		}
+		if !applied {
+			return QueryPlan{}, errors.New("business day timestamp predicate was not applied")
+		}
+		query.Args = append(query.Args, start.Format(time.DateTime), end.Format(time.DateTime))
+	}
+	return plan, nil
+}
+
+// Business windows must not be reused as whole-day dashboard snapshots.
+func QueryPlanFingerprintForPeriod(key Key, projection ResultKind, period Period) string {
+	base := QueryPlanFingerprint(key, projection)
+	if period.Preset != BusinessDay || base == "" {
+		return base
+	}
+	sum := sha256.Sum256([]byte(base + ":business-day-v1"))
+	return hex.EncodeToString(sum[:])
+}
+
+func buildQueryPlanForProjection(key Key, period Period, projection ResultKind) (QueryPlan, error) {
 	if period.DateFrom == "" || period.DateTo == "" {
 		return QueryPlan{}, errors.New("report query period is incomplete")
 	}

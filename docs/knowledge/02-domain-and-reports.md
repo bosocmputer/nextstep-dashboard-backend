@@ -54,6 +54,7 @@ The catalog owns labels, version, status, selection policy, period mode, metrics
 - As-of reports use one effective date derived from the schedule/viewer selection.
 - Current-only reports do not claim historical behavior.
 - Schedule preview, due execution, and test send must share the effective-period resolver.
+- The business-day schedule uses the latest closed daily window at the Bangkok cutoff as of the scheduled send. Date-range queries include the opening instant and exclude the cutoff instant. Date and current snapshots retain their respective send-date and current-time semantics.
 
 ## Lifecycle Rules
 

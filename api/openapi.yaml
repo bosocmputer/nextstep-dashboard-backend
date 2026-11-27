@@ -1790,7 +1790,7 @@ components:
           properties:
             maxScheduleReports: {type: integer, minimum: 1}
             maxFlexPayloadBytes: {type: integer, minimum: 1}
-    PeriodPreset: {type: string, enum: [YESTERDAY, TODAY_TO_NOW, MONTH_TO_DATE, AS_OF_RUN]}
+    PeriodPreset: {type: string, enum: [YESTERDAY, TODAY_TO_NOW, MONTH_TO_DATE, AS_OF_RUN, BUSINESS_DAY]}
     ScheduleStatus: {type: string, enum: [DRAFT, ACTIVE, PAUSED, EXPIRED, ARCHIVED]}
     ScheduleInput:
       type: object
@@ -1802,6 +1802,7 @@ components:
         localTime: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
         timezone: {type: string, enum: [Asia/Bangkok]}
         periodPreset: {$ref: '#/components/schemas/PeriodPreset'}
+        businessDayCutoff: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: Thai local cutoff required for the business day preset.}
         reportKeys: {type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
         recipientIds: {type: array, minItems: 1, maxItems: 500, uniqueItems: true, items: {type: string, format: uuid}}
     SchedulePatch:
@@ -1814,6 +1815,7 @@ components:
         localTime: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
         timezone: {type: string, enum: [Asia/Bangkok]}
         periodPreset: {$ref: '#/components/schemas/PeriodPreset'}
+        businessDayCutoff: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: Thai local cutoff required for the business day preset.}
         reportKeys: {type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
         recipientIds: {type: array, minItems: 1, maxItems: 500, uniqueItems: true, items: {type: string, format: uuid}}
         version: {type: integer, minimum: 1}
@@ -1844,6 +1846,7 @@ components:
       required: [periodPreset, reportKeys]
       properties:
         periodPreset: {$ref: '#/components/schemas/PeriodPreset'}
+        businessDayCutoff: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: Thai local cutoff required for the business day preset.}
         reportKeys: {type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
         daysOfWeek: {type: array, minItems: 1, maxItems: 7, uniqueItems: true, items: {type: integer, minimum: 0, maximum: 6}}
         localTime: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
@@ -2059,6 +2062,8 @@ components:
         periodPreset: {type: string}
         dateFrom: {type: string, format: date, nullable: true}
         dateTo: {type: string, format: date, nullable: true}
+        windowStart: {type: string, format: date-time}
+        windowEnd: {type: string, format: date-time}
         rowCount: {type: integer, minimum: 0}
         isTruncated: {type: boolean}
         summary: {type: object, additionalProperties: true}
@@ -2156,9 +2161,11 @@ components:
       additionalProperties: false
       required: [preset, dateFrom, dateTo]
       properties:
-        preset: {type: string, enum: [YESTERDAY, TODAY_TO_NOW, MONTH_TO_DATE, AS_OF_RUN, CUSTOM]}
+        preset: {type: string, enum: [YESTERDAY, TODAY_TO_NOW, MONTH_TO_DATE, AS_OF_RUN, CUSTOM, BUSINESS_DAY]}
         dateFrom: {type: string, format: date}
         dateTo: {type: string, format: date}
+        windowStart: {type: string, format: date-time, description: Inclusive start of the business day in Thai local time.}
+        windowEnd: {type: string, format: date-time, description: Exclusive cutoff of the business day in Thai local time.}
     MetricUnit:
       type: string
       enum: [THB, COUNT, PERCENT, QUANTITY, RATIO]

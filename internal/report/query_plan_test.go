@@ -3,6 +3,7 @@ package report
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestQueryPlanFingerprintIsStableAndProjectionSpecific(t *testing.T) {
@@ -111,5 +112,42 @@ func TestStockBalanceNonnegativeFiltersItemsBeforeSummary(t *testing.T) {
 	}
 	if strings.Contains(stockBalanceSQL, "balance_amount >= 0") {
 		t.Fatal("existing stock report must still include negative item values")
+	}
+}
+
+func TestBusinessDayUsesDocumentTimestampsAcrossMidnight(t *testing.T) {
+	location, _ := time.LoadLocation("Asia/Bangkok")
+	send := time.Date(2026, 11, 28, 2, 15, 0, 0, location)
+	period, err := ResolveBusinessDay("02:00", location, send)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if period.WindowStart != "2026-11-27T02:00:00+07:00" || period.WindowEnd != "2026-11-28T02:00:00+07:00" {
+		t.Fatalf("window = %+v", period)
+	}
+	for _, definition := range Definitions() {
+		if definition.ParameterKind != DateRange {
+			continue
+		}
+		for _, kind := range []ResultKind{ResultSummary, ResultDetail} {
+			plan, err := BuildQueryPlanForProjection(definition.Key, period, kind)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, step := range plan.Steps {
+				sql, err := RenderSQL(step.Query)
+				if err != nil || !strings.Contains(sql, ">= '2026-11-27 02:00:00'::timestamp") || !strings.Contains(sql, "< '2026-11-28 02:00:00'::timestamp") {
+					t.Errorf("%s %s/%s: expected half-open window, render error=%v", definition.Key, kind, step.Name, err)
+				}
+			}
+		}
+	}
+	previous, err := ResolveComparisonPeriod(period)
+	if err != nil || previous.WindowEnd != period.WindowStart {
+		t.Fatalf("adjacent comparison: %+v, %v", previous, err)
+	}
+	beforeCutoff, err := ResolveBusinessDay("02:00", location, send.Add(-time.Hour))
+	if err != nil || beforeCutoff.WindowEnd != period.WindowStart {
+		t.Fatalf("last finalized window: %+v, %v", beforeCutoff, err)
 	}
 }

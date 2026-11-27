@@ -74,7 +74,7 @@ func ComparisonSupported(key Key, period Period) bool {
 	if period.Preset == AsOfRun {
 		return key == StockBalance || key == StockBalanceNonnegative || key == ARCustomerMovement
 	}
-	return period.Preset == Yesterday || period.Preset == MonthToDate || period.Preset == Custom
+	return period.Preset == Yesterday || period.Preset == MonthToDate || period.Preset == Custom || period.Preset == BusinessDay
 }
 
 // SetComparisonUnavailable removes every previous-period value from a

@@ -71,7 +71,7 @@ func (store *ScheduleStore) MaterializeTest(ctx context.Context, actorHash []byt
 	if err != nil {
 		return schedule.Execution{}, fmt.Errorf("load test schedule timezone: %w", err)
 	}
-	period, err := report.ResolvePeriod(item.PeriodPreset, location, now, nil, nil)
+	period, err := schedule.ResolveScheduledPeriod(item.PeriodPreset, item.BusinessDayCutoff, location, now)
 	if err != nil {
 		return schedule.Execution{}, fmt.Errorf("resolve test report period: %w", err)
 	}
@@ -97,14 +97,14 @@ func (store *ScheduleStore) MaterializeTest(ctx context.Context, actorHash []byt
 	for index, reportKey := range item.ReportKeys {
 		effectivePeriod := period
 		if definition, ok := report.DefinitionFor(reportKey); ok {
-			effectivePeriod, err = store.periodPolicy.Resolve(tenantID, item.PeriodPreset, definition.ParameterKind, location, now)
+			effectivePeriod, err = store.periodPolicy.Resolve(tenantID, item.PeriodPreset, definition.ParameterKind, location, now, item.BusinessDayCutoff)
 			if err != nil {
 				return schedule.Execution{}, fmt.Errorf("resolve test report %s period: %w", reportKey, err)
 			}
 		}
-		paramsJSON, _ := json.Marshal(map[string]string{"dateFrom": effectivePeriod.DateFrom, "dateTo": effectivePeriod.DateTo})
+		paramsJSON, _ := json.Marshal(effectivePeriod)
 		reportRunID := uuid.New()
-		queryPlanFingerprint := report.QueryPlanFingerprint(reportKey, report.ResultSummary)
+		queryPlanFingerprint := report.QueryPlanFingerprintForPeriod(reportKey, report.ResultSummary, effectivePeriod)
 		reportIdempotencyKey := "schedule-test:" + scheduleID.String() + ":" + hex.EncodeToString(actorDigest[:8]) + ":" + hex.EncodeToString(idempotencyDigest[:16]) + ":" + string(reportKey)
 		if _, err := tx.Exec(ctx, `
 			insert into report_runs (
@@ -209,7 +209,7 @@ func (store *ScheduleStore) MaterializeDue(ctx context.Context, workerID string,
 	if err != nil {
 		return schedule.Execution{}, fmt.Errorf("load due schedule timezone: %w", err)
 	}
-	period, err := report.ResolvePeriod(item.PeriodPreset, location, scheduledFor, nil, nil)
+	period, err := schedule.ResolveScheduledPeriod(item.PeriodPreset, item.BusinessDayCutoff, location, scheduledFor)
 	if err != nil {
 		return schedule.Execution{}, fmt.Errorf("resolve due report period: %w", err)
 	}
@@ -224,14 +224,14 @@ func (store *ScheduleStore) MaterializeDue(ctx context.Context, workerID string,
 	for index, reportKey := range item.ReportKeys {
 		effectivePeriod := period
 		if definition, ok := report.DefinitionFor(reportKey); ok {
-			effectivePeriod, err = store.periodPolicy.Resolve(item.TenantID, item.PeriodPreset, definition.ParameterKind, location, scheduledFor)
+			effectivePeriod, err = store.periodPolicy.Resolve(item.TenantID, item.PeriodPreset, definition.ParameterKind, location, scheduledFor, item.BusinessDayCutoff)
 			if err != nil {
 				return schedule.Execution{}, fmt.Errorf("resolve scheduled report %s period: %w", reportKey, err)
 			}
 		}
-		paramsJSON, _ := json.Marshal(map[string]string{"dateFrom": effectivePeriod.DateFrom, "dateTo": effectivePeriod.DateTo})
+		paramsJSON, _ := json.Marshal(effectivePeriod)
 		reportRunID := uuid.New()
-		queryPlanFingerprint := report.QueryPlanFingerprint(reportKey, report.ResultSummary)
+		queryPlanFingerprint := report.QueryPlanFingerprintForPeriod(reportKey, report.ResultSummary, effectivePeriod)
 		idempotencyKey := "schedule:" + item.ID.String() + ":" + scheduledFor.UTC().Format("20060102T150405Z") + ":" + string(reportKey)
 		if _, err := tx.Exec(ctx, `
 			insert into report_runs (
@@ -276,7 +276,7 @@ func scanSchedule(row rowScanner, extra ...any) (schedule.Schedule, error) {
 	var reportKeys []string
 	destinations := []any{
 		&item.ID, &item.TenantID, &item.Name, &item.Status, &item.LocalTime, &item.Timezone,
-		&item.PeriodPreset, &item.Version, &item.CreatedAt, &item.UpdatedAt, &item.ArchivedAt,
+		&item.PeriodPreset, &item.BusinessDayCutoff, &item.Version, &item.CreatedAt, &item.UpdatedAt, &item.ArchivedAt,
 		&days, &reportKeys, &item.RecipientIDs,
 	}
 	destinations = append(destinations, extra...)

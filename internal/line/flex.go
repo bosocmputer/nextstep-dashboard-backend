@@ -300,6 +300,14 @@ func validHTTPSURL(raw string) (*url.URL, error) {
 }
 
 func periodLabel(period report.Period) string {
+	if period.Preset == report.BusinessDay {
+		start, startErr := time.Parse(time.RFC3339, period.WindowStart)
+		end, endErr := time.Parse(time.RFC3339, period.WindowEnd)
+		if startErr == nil && endErr == nil {
+			return "ข้อมูล " + thaiShortDate(start) + " " + start.Format("15:04") +
+				" ถึงก่อน " + thaiShortDate(end) + " " + end.Format("15:04") + " น."
+		}
+	}
 	from, fromErr := time.Parse(time.DateOnly, period.DateFrom)
 	to, toErr := time.Parse(time.DateOnly, period.DateTo)
 	if fromErr != nil || toErr != nil || to.Before(from) {

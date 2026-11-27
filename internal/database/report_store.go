@@ -1912,7 +1912,8 @@ coalesce(query_plan_fingerprint, '') as query_plan_fingerprint, execution_strate
 source_started_at, source_finished_at, progress_completed_chunks, progress_total_chunks,
 failure_evidence_version, failure_category, failure_stage, failure_transport_phase,
 failure_occurred_at, failure_duration_ms, failure_attempt, failure_retryable,
-failure_remote_state_unknown, failure_protocol_evidence`
+failure_remote_state_unknown, failure_protocol_evidence,
+coalesce(params_json->>'windowStart', ''), coalesce(params_json->>'windowEnd', '')`
 
 func scanReportRun(row rowScanner, now time.Time) (report.Run, error) {
 	return scanReportRunWithExtras(row, now)
@@ -1942,7 +1943,7 @@ func scanReportRunWithExtras(row rowScanner, now time.Time, extraDestinations ..
 		&run.SourceStartedAt, &run.SourceFinishedAt, &run.ProgressCompletedChunks, &run.ProgressTotalChunks,
 		&evidenceVersion, &evidenceCategory, &evidenceStage, &evidenceTransportPhase,
 		&evidenceOccurredAt, &evidenceDurationMS, &evidenceAttempt, &evidenceRetryable,
-		&evidenceRemoteStateUnknown, &protocolJSON,
+		&evidenceRemoteStateUnknown, &protocolJSON, &run.Period.WindowStart, &run.Period.WindowEnd,
 	}
 	destinations = append(destinations, extraDestinations...)
 	err := row.Scan(destinations...)

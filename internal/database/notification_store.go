@@ -194,6 +194,7 @@ func loadNotificationWork(ctx context.Context, tx pgx.Tx, runID uuid.UUID, now t
 	rows, err := tx.Query(ctx, `
 		select report_run.id, report_run.report_key, linked.position, report_run.status, report_run.period_preset,
 		       report_run.period_from::text, report_run.period_to::text,
+		       coalesce(report_run.params_json->>'windowStart', ''), coalesce(report_run.params_json->>'windowEnd', ''),
 		       report_run.summary_json, report_run.dashboard_json, report_run.finished_at, report_run.expires_at
 		from notification_run_reports linked
 		join report_runs report_run on report_run.id = linked.report_run_id
@@ -214,7 +215,7 @@ func loadNotificationWork(ctx context.Context, tx pgx.Tx, runID uuid.UUID, now t
 		var summaryJSON, dashboardJSON []byte
 		var finishedAt *time.Time
 		var expiresAt time.Time
-		if err := rows.Scan(&reportRunID, &key, &position, &status, &period.Preset, &period.DateFrom, &period.DateTo, &summaryJSON, &dashboardJSON, &finishedAt, &expiresAt); err != nil {
+		if err := rows.Scan(&reportRunID, &key, &position, &status, &period.Preset, &period.DateFrom, &period.DateTo, &period.WindowStart, &period.WindowEnd, &summaryJSON, &dashboardJSON, &finishedAt, &expiresAt); err != nil {
 			return notification.Work{}, fmt.Errorf("scan notification report result: %w", err)
 		}
 		positions = append(positions, position)

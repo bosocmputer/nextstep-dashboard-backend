@@ -13,12 +13,15 @@ const (
 	MonthToDate Preset = "MONTH_TO_DATE"
 	AsOfRun     Preset = "AS_OF_RUN"
 	Custom      Preset = "CUSTOM"
+	BusinessDay Preset = "BUSINESS_DAY"
 )
 
 type Period struct {
-	Preset   Preset `json:"preset"`
-	DateFrom string `json:"dateFrom"`
-	DateTo   string `json:"dateTo"`
+	Preset      Preset `json:"preset"`
+	DateFrom    string `json:"dateFrom"`
+	DateTo      string `json:"dateTo"`
+	WindowStart string `json:"windowStart,omitempty"`
+	WindowEnd   string `json:"windowEnd,omitempty"`
 }
 
 func ResolvePeriod(preset Preset, location *time.Location, runAt time.Time, customFrom, customTo *string) (Period, error) {
@@ -60,4 +63,34 @@ func ResolvePeriod(preset Preset, location *time.Location, runAt time.Time, cust
 		return Period{}, errors.New("report period preset is invalid")
 	}
 	return Period{Preset: preset, DateFrom: from.Format(time.DateOnly), DateTo: to.Format(time.DateOnly)}, nil
+}
+
+// ResolveBusinessDay selects the 24-hour business window most recently closed
+// at the configured local cutoff. The end instant belongs to the next window.
+func ResolveBusinessDay(cutoff string, location *time.Location, sendAt time.Time) (Period, error) {
+	clock, err := time.Parse("15:04", cutoff)
+	if err != nil || len(cutoff) != 5 || location == nil {
+		return Period{}, errors.New("invalid business day cutoff or timezone")
+	}
+	local := sendAt.In(location)
+	end := time.Date(local.Year(), local.Month(), local.Day(), clock.Hour(), clock.Minute(), 0, 0, location)
+	if end.After(local) {
+		end = end.AddDate(0, 0, -1)
+	}
+	return businessDayWindow(end.AddDate(0, 0, -1), end), nil
+}
+
+func businessDayWindow(start, end time.Time) Period {
+	return Period{Preset: BusinessDay, DateFrom: start.Format(time.DateOnly), DateTo: end.Format(time.DateOnly),
+		WindowStart: start.Format(time.RFC3339), WindowEnd: end.Format(time.RFC3339)}
+}
+
+func businessDayBounds(period Period) (time.Time, time.Time, error) {
+	from, fromErr := time.Parse(time.RFC3339, period.WindowStart)
+	to, toErr := time.Parse(time.RFC3339, period.WindowEnd)
+	if fromErr != nil || toErr != nil || !from.AddDate(0, 0, 1).Equal(to) ||
+		from.Format(time.DateOnly) != period.DateFrom || to.Format(time.DateOnly) != period.DateTo {
+		return time.Time{}, time.Time{}, errors.New("invalid business day window")
+	}
+	return from, to, nil
 }
