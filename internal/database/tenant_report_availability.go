@@ -3,25 +3,12 @@ package database
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/bosocmputer/nextstep-dashboard-backend/internal/report"
 	"github.com/bosocmputer/nextstep-dashboard-backend/internal/tenant"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
-
-// Selection and tenant updates serialize through lockTenantRecipientScheduleMutation.
-func stockReportSelectable(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, keys []report.Key) (bool, error) {
-	if !slices.Contains(keys, report.StockBalanceNonnegative) {
-		return true, nil
-	}
-	var enabled bool
-	if err := tx.QueryRow(ctx, `select stock_nonnegative_enabled from tenants where id = $1`, tenantID).Scan(&enabled); err != nil {
-		return false, fmt.Errorf("check tenant stock report availability: %w", err)
-	}
-	return enabled, nil
-}
 
 func checkStockReportUnused(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) error {
 	var used bool

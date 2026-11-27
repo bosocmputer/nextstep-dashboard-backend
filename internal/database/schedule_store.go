@@ -428,13 +428,6 @@ func getSchedule(ctx context.Context, queryer scheduleQuerier, tenantID, schedul
 }
 
 func replaceScheduleChildren(ctx context.Context, tx pgx.Tx, tenantID, scheduleID uuid.UUID, input schedule.Input) error {
-	selectable, err := stockReportSelectable(ctx, tx, tenantID, input.ReportKeys)
-	if err != nil {
-		return err
-	}
-	if !selectable {
-		return &schedule.ValidationError{Field: "reportKeys", Code: "REPORT_NOT_ENABLED"}
-	}
 	var existingKeyValues []string
 	if err := tx.QueryRow(ctx, `
 		select coalesce(array_agg(report_key), '{}')

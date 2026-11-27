@@ -16,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestNonnegativeStockRequiresTenantOptInAndRecipientPermission(t *testing.T) {
+func TestNonnegativeStockCanBeGrantedDirectlyAndRequiresRecipientPermission(t *testing.T) {
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("TEST_DATABASE_URL is not set")
@@ -55,47 +55,52 @@ func TestNonnegativeStockRequiresTenantOptInAndRecipientPermission(t *testing.T)
 	if err != nil || item.StockNonnegativeEnabled {
 		t.Fatalf("default opt-in = %v, error = %v", item.StockNonnegativeEnabled, err)
 	}
-	keys := []report.Key{report.StockBalanceNonnegative}
+	newReport := report.StockBalanceNonnegative
+	allKeys := report.Keys()
+	originalKeys := slices.DeleteFunc(slices.Clone(allKeys), func(key report.Key) bool { return key == newReport })
+	original, err := recipients.ReplacePermissions(ctx, actor, "existing-grant", id, recipientID, originalKeys, 1, now)
+	if err != nil || len(original.ReportKeys) != len(originalKeys) {
+		t.Fatalf("grant existing reports = %v, error = %v", original.ReportKeys, err)
+	}
 	input := schedule.Input{
 		Name: "Opt-in test", DaysOfWeek: []int{1}, LocalTime: "09:00", Timezone: "Asia/Bangkok",
-		PeriodPreset: report.Yesterday, ReportKeys: keys, RecipientIDs: []uuid.UUID{recipientID},
-	}
-	if _, err := recipients.ReplacePermissions(ctx, actor, "denied", id, recipientID, keys, 1, now); !errors.Is(err, recipient.ErrPermissionInvalid) {
-		t.Fatalf("grant while disabled = %v", err)
-	}
-	var selectionError *schedule.ValidationError
-	if _, err := schedules.Create(ctx, actor, "denied", "stock-opt-in-denied", id, input, now); !errors.As(err, &selectionError) || selectionError.Code != "REPORT_NOT_ENABLED" {
-		t.Fatalf("schedule while disabled = %v", err)
-	}
-	enabled := true
-	item, err = tenants.Update(ctx, actor, "enable", id, tenant.PatchInput{StockNonnegativeEnabled: &enabled, Version: item.Version}, now)
-	if err != nil || !item.StockNonnegativeEnabled {
-		t.Fatalf("enable = %v, error = %v", item.StockNonnegativeEnabled, err)
-	}
-	if _, err := schedules.Create(ctx, actor, "no-permission", "stock-opt-in-no-grant", id, input, now); err == nil {
-		t.Fatal("schedule accepted without recipient permission")
-	}
-	granted, err := recipients.ReplacePermissions(ctx, actor, "grant", id, recipientID, keys, 1, now)
-	if err != nil || len(granted.ReportKeys) != 1 || granted.ReportKeys[0] != keys[0] {
-		t.Fatalf("grant after opt-in = %v, error = %v", granted.ReportKeys, err)
+		PeriodPreset: report.Yesterday, ReportKeys: []report.Key{newReport}, RecipientIDs: []uuid.UUID{recipientID},
 	}
 	access := NewViewerStore(pool)
-	allowed, err := access.CanAccessReport(ctx, recipientID, id, keys[0], now)
+	if allowed, err := access.CanAccessReport(ctx, recipientID, id, newReport, now); err != nil || allowed {
+		t.Fatalf("viewer permission before grant = %v, error = %v", allowed, err)
+	}
+	var selectionError *schedule.ValidationError
+	if _, err := schedules.Create(ctx, actor, "no-permission", "stock-no-grant", id, input, now); !errors.As(err, &selectionError) || selectionError.Code != "RECIPIENT_PERMISSION_MISMATCH" {
+		t.Fatalf("schedule without recipient grant = %v", err)
+	}
+	if _, err := recipients.ReplacePermissions(ctx, actor, "stale-grant", id, recipientID, allKeys, original.PermissionsVersion-1, now); !errors.Is(err, recipient.ErrVersionConflict) {
+		t.Fatalf("permission grant with stale version = %v", err)
+	}
+	item, err = tenants.Get(ctx, id, now)
+	if err != nil || item.StockNonnegativeEnabled {
+		t.Fatalf("tenant activation after rejected changes = %v, error = %v", item.StockNonnegativeEnabled, err)
+	}
+	granted, err := recipients.ReplacePermissions(ctx, actor, "grant", id, recipientID, allKeys, original.PermissionsVersion, now)
+	if err != nil || !slices.Equal(slices.Sorted(slices.Values(granted.ReportKeys)), slices.Sorted(slices.Values(allKeys))) {
+		t.Fatalf("grant directly from report list = %v, error = %v", granted.ReportKeys, err)
+	}
+	allowed, err := access.CanAccessReport(ctx, recipientID, id, newReport, now)
 	if err != nil || !allowed {
 		t.Fatalf("viewer permission = %v, error = %v", allowed, err)
 	}
 	created, err := schedules.Create(ctx, actor, "schedule", "stock-opt-in-schedule", id, input, now)
 	if err != nil {
-		t.Fatalf("schedule with opt-in and grant = %v", err)
+		t.Fatalf("schedule with recipient grant = %v", err)
 	}
-	enabled = false
+	item, err = tenants.Get(ctx, id, now)
+	if err != nil || !item.StockNonnegativeEnabled {
+		t.Fatalf("tenant activation after direct grant = %v, error = %v", item.StockNonnegativeEnabled, err)
+	}
+	enabled := false
 	var usedError *tenant.ValidationError
 	if _, err := tenants.Update(ctx, actor, "disable", id, tenant.PatchInput{StockNonnegativeEnabled: &enabled, Version: item.Version}, now); !errors.As(err, &usedError) || usedError.Code != "REPORT_IN_USE" {
 		t.Fatalf("disable while used = %v", err)
-	}
-	allKeys := report.Keys()
-	if _, err := recipients.ReplacePermissions(ctx, actor, "grant-all", id, recipientID, allKeys, granted.PermissionsVersion, now); err != nil {
-		t.Fatal(err)
 	}
 	input.ReportKeys = allKeys
 	fullSchedule, err := schedules.Update(ctx, actor, "all-reports", id, created.ID, input, created.Version, now)

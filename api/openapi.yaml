@@ -1560,7 +1560,7 @@ components:
         version: {type: integer, minimum: 1}
         smlReadiness: {type: string, enum: [UNCONFIGURED, UNTESTED, READY, FAILED]}
         nextScheduleAt: {type: string, format: date-time, nullable: true}
-        stockNonnegativeEnabled: {type: boolean, description: Allows Admin to grant and schedule the non-negative stock report for this tenant. Defaults to false.}
+        stockNonnegativeEnabled: {type: boolean, description: Tenant activation state for the non-negative stock report. Defaults to false and is set by the first explicit recipient grant.}
         viewerUrl: {type: string, format: uri, readOnly: true, description: Canonical Dashboard link generated from configured PUBLIC_BASE_URL; opening it never grants access.}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
@@ -1578,7 +1578,7 @@ components:
       additionalProperties: false
       required: [version]
       properties:
-        stockNonnegativeEnabled: {type: boolean, description: Enable the non-negative stock report for selection by this tenant's Admin.}
+        stockNonnegativeEnabled: {type: boolean, description: Legacy activation override for the non-negative stock report. Disabling requires removing recipient grants and LINE schedule selections.}
         name: {type: string, minLength: 1, maxLength: 160}
         timezone: {type: string, enum: [Asia/Bangkok]}
         status: {$ref: '#/components/schemas/TenantStatus'}

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/bosocmputer/nextstep-dashboard-backend/internal/recipient"
@@ -349,13 +350,6 @@ func (store *RecipientStore) ReplacePermissions(ctx context.Context, actorHash [
 	if storedVersion != version {
 		return recipient.StoredRecipient{}, recipient.ErrVersionConflict
 	}
-	selectable, err := stockReportSelectable(ctx, tx, tenantID, keys)
-	if err != nil {
-		return recipient.StoredRecipient{}, err
-	}
-	if !selectable {
-		return recipient.StoredRecipient{}, recipient.ErrPermissionInvalid
-	}
 	var existingKeyValues []string
 	if err := tx.QueryRow(ctx, `
 		select coalesce(array_agg(report_key), '{}')
@@ -400,6 +394,15 @@ func (store *RecipientStore) ReplacePermissions(ctx context.Context, actorHash [
 	rows.Close()
 	if len(scheduleNames) > 0 {
 		return recipient.StoredRecipient{}, &recipient.PermissionInUseError{ScheduleNames: scheduleNames}
+	}
+	// The first explicit grant activates the report for this tenant in the
+	// same transaction. The tenant lock also serializes legacy flag updates.
+	if slices.Contains(keys, report.StockBalanceNonnegative) {
+		if _, err := tx.Exec(ctx, `
+			update tenants set stock_nonnegative_enabled = true, version = version + 1, updated_at = $2
+			where id = $1 and not stock_nonnegative_enabled`, tenantID, now); err != nil {
+			return recipient.StoredRecipient{}, fmt.Errorf("activate tenant stock report for permission grant: %w", err)
+		}
 	}
 	if _, err := tx.Exec(ctx, `delete from recipient_report_permissions where tenant_id = $1 and recipient_id = $2`, tenantID, recipientID); err != nil {
 		return recipient.StoredRecipient{}, fmt.Errorf("clear recipient permissions: %w", err)
