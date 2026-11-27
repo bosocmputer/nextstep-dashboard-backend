@@ -10,6 +10,7 @@ const (
 	GrossProfitByProduct    Key = "gross_profit_by_product"
 	GrossProfitByARCustomer Key = "gross_profit_by_ar_customer"
 	StockBalance            Key = "stock_balance"
+	StockBalanceNonnegative Key = "stock_balance_nonnegative"
 	StockReorder            Key = "stock_reorder"
 	ARCustomerMovement      Key = "ar_customer_movement"
 	ARDebtReceipt           Key = "ar_debt_receipt"
@@ -85,6 +86,7 @@ var orderedDefinitions = []Definition{
 	definition(GrossProfitByProduct, "กำไรขั้นต้นตามสินค้า", "GROSS_PROFIT", true, DateRange, "gross_profit_amount", "กำไรขั้นต้น", "gross_margin_percent", "อัตรากำไร"),
 	definition(GrossProfitByARCustomer, "กำไรขั้นต้นตามลูกหนี้", "GROSS_PROFIT", true, DateRange, "gross_profit_amount", "กำไรขั้นต้น", "gross_margin_percent", "อัตรากำไร"),
 	definition(StockBalance, "รายงานสต็อกคงเหลือ", "INVENTORY", true, AsOfDate, "item_count", "สินค้า", "balance_amount", "มูลค่าคงเหลือ"),
+	definition(StockBalanceNonnegative, "รายงานสต็อกคงเหลือ (ไม่รวมมูลค่าติดลบ)", "INVENTORY", true, AsOfDate, "item_count", "สินค้า", "balance_amount", "มูลค่าคงเหลือ"),
 	definition(StockReorder, "รายงานสินค้าถึงจุดสั่งซื้อ", "INVENTORY", false, CurrentOnly, "reorder_item_count", "สินค้าต้องสั่ง", "shortage_qty", "จำนวนขาด"),
 	definition(ARCustomerMovement, "รายงานความเคลื่อนไหวลูกหนี้", "AR", true, AsOfDate, "customer_count", "ลูกหนี้", "net_movement_amount", "ยอดเคลื่อนไหวสุทธิ"),
 	definition(ARDebtReceipt, "รายงานรับชำระหนี้", "AR", true, DateRange, "receipt_count", "เอกสาร", "total_received_amount", "ยอดรับชำระ"),
@@ -108,7 +110,7 @@ func definition(key Key, label, category string, sensitive bool, parameterKind P
 	refreshClass := RefreshStandard
 	if key == SalesGoodsServices || key == ARDebtReceipt || key == CashBankReceipts || key == CashBankPayments {
 		refreshClass = RefreshFast
-	} else if key == StockBalance || key == ARCustomerMovement {
+	} else if key == StockBalance || key == StockBalanceNonnegative || key == ARCustomerMovement {
 		refreshClass = RefreshHeavy
 	}
 	summaryTimeout := 30 * time.Second
@@ -135,7 +137,7 @@ func definition(key Key, label, category string, sensitive bool, parameterKind P
 		MaxRangeDays:           366,
 		RefreshClass:           refreshClass,
 		MinimumRefreshInterval: DefaultRefreshInterval(refreshClass),
-		ChunkSafe:              key == StockBalance || key == ARCustomerMovement,
+		ChunkSafe:              key == StockBalance || key == StockBalanceNonnegative || key == ARCustomerMovement,
 	}
 }
 

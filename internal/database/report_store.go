@@ -410,7 +410,7 @@ func (store *ReportStore) Claim(ctx context.Context, workerID string, lease time
 		  )
 		  and not (
 		    r.source in ('DASHBOARD', 'BACKGROUND')
-		    and r.report_key in ('stock_balance', 'ar_customer_movement')
+		    and r.report_key in ('stock_balance', 'stock_balance_nonnegative', 'ar_customer_movement')
 		    and exists (
 		      select 1
 		      from notification_schedules schedule

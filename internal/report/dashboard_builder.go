@@ -72,7 +72,7 @@ func ComparisonSupported(key Key, period Period) bool {
 		return false
 	}
 	if period.Preset == AsOfRun {
-		return key == StockBalance || key == ARCustomerMovement
+		return key == StockBalance || key == StockBalanceNonnegative || key == ARCustomerMovement
 	}
 	return period.Preset == Yesterday || period.Preset == MonthToDate || period.Preset == Custom
 }
@@ -142,7 +142,7 @@ func buildDashboardMetrics(key Key, current, previous SummaryResult, currentStep
 			{key: "net_amount", label: "ยอดขายสุทธิ", unit: UnitTHB, current: stringValue(current.Reconciliation["netAmount"]), previous: stringValue(previous.Reconciliation["netAmount"])},
 			{key: "net_cost", label: "ต้นทุนสุทธิ", unit: UnitTHB, current: stringValue(current.Reconciliation["netCost"]), previous: stringValue(previous.Reconciliation["netCost"])},
 		}, nil
-	case StockBalance:
+	case StockBalance, StockBalanceNonnegative:
 		currentIn, err := metricOrSum(current, "amount_in", currentSteps["rows"], "amount_in")
 		if err != nil {
 			return nil, err
@@ -261,7 +261,7 @@ func buildDashboardVisualizations(key Key, period, comparisonPeriod Period, curr
 		}
 		negative, err := buildProfitRanking("loss_customers", "ลูกค้าที่ขาดทุน", currentSteps["rows"], "ar_code", "ar_detail", true)
 		return compactVisualizations(positive, negative), err
-	case StockBalance:
+	case StockBalance, StockBalanceNonnegative:
 		balance, err := buildRanking("top_stock_value", "สินค้าที่มีมูลค่าคงเหลือสูงสุด", UnitTHB, currentSteps["rows"], "ic_code", "ic_name", func(row map[string]string) (*big.Rat, error) { return decimal(row["balance_amount"]) }, false)
 		if err != nil {
 			return nil, err

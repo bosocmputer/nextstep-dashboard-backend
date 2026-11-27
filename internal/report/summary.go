@@ -88,7 +88,7 @@ func Summarize(key Key, steps map[string][]map[string]string) (SummaryResult, er
 		}
 		result.Reconciliation["netAmount"] = money(netAmount)
 		result.Reconciliation["netCost"] = money(netCost)
-	case StockBalance:
+	case StockBalance, StockBalanceNonnegative:
 		result.Metrics["item_count"] = summaryMetricOr(steps, "item_count", strconv.Itoa(len(realSummaryRows(rows))))
 		balance, sumErr := summaryDecimalOr(steps, "balance_amount", rows, "balance_amount")
 		if sumErr != nil {

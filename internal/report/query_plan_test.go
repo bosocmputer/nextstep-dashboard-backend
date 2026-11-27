@@ -93,3 +93,23 @@ func TestBuildQueryPlanRejectsUnknownReportAndInvalidPeriod(t *testing.T) {
 		t.Fatal("missing period start was accepted")
 	}
 }
+
+func TestStockBalanceNonnegativeFiltersItemsBeforeSummary(t *testing.T) {
+	key := Key("stock_balance_nonnegative")
+	period := Period{Preset: AsOfRun, DateFrom: "2026-07-01", DateTo: "2026-07-10"}
+	for _, projection := range []ResultKind{ResultDetail, ResultSummary} {
+		plan, err := BuildQueryPlanForProjection(key, period, projection)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sql := plan.Steps[0].Query.SQL
+		filter := strings.Index(sql, "balance_amount >= 0")
+		aggregate := strings.Index(sql, "sum(balance_amount)")
+		if filter < 0 || (projection == ResultSummary && (aggregate < 0 || filter >= aggregate)) {
+			t.Fatalf("%s must filter computed item values before returning or totaling results", projection)
+		}
+	}
+	if strings.Contains(stockBalanceSQL, "balance_amount >= 0") {
+		t.Fatal("existing stock report must still include negative item values")
+	}
+}

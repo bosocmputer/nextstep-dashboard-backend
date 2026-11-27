@@ -15,6 +15,7 @@ func TestBuildFlexReportPresentationCompactsTrustedZeroDataForEveryReport(t *tes
 		report.GrossProfitByProduct:    "ไม่มีรายการขายสำหรับคำนวณกำไร",
 		report.GrossProfitByARCustomer: "ไม่มีรายการขายสำหรับคำนวณกำไร",
 		report.StockBalance:            "ไม่พบสินค้าคงเหลือ",
+		report.StockBalanceNonnegative: "ไม่พบสินค้าคงเหลือ",
 		report.StockReorder:            "ไม่มีสินค้าต่ำกว่าจุดสั่งซื้อ",
 		report.ARCustomerMovement:      "ไม่มีความเคลื่อนไหวลูกหนี้",
 		report.ARDebtReceipt:           "ไม่มีรายการรับชำระหนี้",

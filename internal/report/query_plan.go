@@ -100,6 +100,8 @@ func detailQueryTemplates(key Key) []string {
 		return []string{grossProfitCustomerSQL}
 	case StockBalance:
 		return []string{stockBalanceSQL}
+	case StockBalanceNonnegative:
+		return []string{stockBalanceNonnegativeQuery(stockBalanceSQL)}
 	case StockReorder:
 		return []string{stockReorderSQL}
 	case ARCustomerMovement:
@@ -151,6 +153,8 @@ func BuildQueryPlanForProjection(key Key, period Period, projection ResultKind) 
 		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: grossProfitCustomerSQL, Args: dateRangeArgs}}}
 	case StockBalance:
 		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: stockBalanceSQL, Args: dateRangeArgs}}}
+	case StockBalanceNonnegative:
+		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: stockBalanceNonnegativeQuery(stockBalanceSQL), Args: dateRangeArgs}}}
 	case StockReorder:
 		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: stockReorderSQL}}}
 	case ARCustomerMovement:
@@ -429,6 +433,10 @@ left join latest_cost latest on latest.item_code = agg.ic_code
 where agg.qty_in <> 0 or agg.amount_in <> 0 or agg.qty_out <> 0 or agg.amount_out <> 0 or agg.balance_qty <> 0 or agg.balance_amount <> 0
 order by abs(agg.balance_amount) desc, agg.ic_code
 `
+
+func stockBalanceNonnegativeQuery(base string) string {
+	return "select * from (" + trimFinalOrderBy(base) + ") as stock_item where balance_amount >= 0\norder by abs(balance_amount) desc, ic_code"
+}
 
 const stockReorderSQL = `
 with reorder_config as (

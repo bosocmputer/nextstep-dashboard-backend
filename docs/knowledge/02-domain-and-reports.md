@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-07-19
+last_verified: 2026-11-27
 source_of_truth: [internal/report/catalog.go, internal/tenant/model.go, internal/schedule/service.go, internal/tablequery/service.go, api/openapi.yaml]
 tags: [backend, domain, reports]
 ---
@@ -23,6 +23,8 @@ tags: [backend, domain, reports]
 
 Permission does not automatically send a report. A LINE occurrence contains only the schedule report set, and every selected recipient must be eligible for that complete set.
 
+The non-negative stock report requires tenant opt-in before admins may grant recipient permissions or select it in LINE schedules. Disabling requires clearing these selections. It uses the original stock calculation and excludes negative item-level balance values before totals and rankings, including for chunked queries.
+
 ## Approved Report Catalog
 
 This block is generated from `report.Definitions()`. Do not edit it manually.
@@ -35,6 +37,7 @@ This block is generated from `report.Definitions()`. Do not edit it manually.
 | `gross_profit_by_product` | กำไรขั้นต้นตามสินค้า | `1.0.0` | `ACTIVE` | `DATE_RANGE` | `STANDARD` | `false` |
 | `gross_profit_by_ar_customer` | กำไรขั้นต้นตามลูกหนี้ | `1.0.0` | `ACTIVE` | `DATE_RANGE` | `STANDARD` | `false` |
 | `stock_balance` | รายงานสต็อกคงเหลือ | `1.0.0` | `ACTIVE` | `AS_OF_DATE` | `HEAVY` | `true` |
+| `stock_balance_nonnegative` | รายงานสต็อกคงเหลือ (ไม่รวมมูลค่าติดลบ) | `1.0.0` | `ACTIVE` | `AS_OF_DATE` | `HEAVY` | `true` |
 | `stock_reorder` | รายงานสินค้าถึงจุดสั่งซื้อ | `1.0.0` | `ACTIVE` | `CURRENT_ONLY` | `STANDARD` | `false` |
 | `ar_customer_movement` | รายงานความเคลื่อนไหวลูกหนี้ | `1.0.0` | `ACTIVE` | `AS_OF_DATE` | `HEAVY` | `true` |
 | `ar_debt_receipt` | รายงานรับชำระหนี้ | `1.0.0` | `ACTIVE` | `DATE_RANGE` | `FAST` | `false` |

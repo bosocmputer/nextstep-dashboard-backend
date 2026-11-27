@@ -224,7 +224,7 @@ func dashboardFixture(key Key) (map[string][]map[string]string, map[string][]map
 		return grossProfitFixture("code", "name_1", "สินค้า"), grossProfitFixture("code", "name_1", "สินค้าเดิม")
 	case GrossProfitByARCustomer:
 		return grossProfitFixture("ar_code", "ar_detail", "ลูกค้า"), grossProfitFixture("ar_code", "ar_detail", "ลูกค้าเดิม")
-	case StockBalance:
+	case StockBalance, StockBalanceNonnegative:
 		return map[string][]map[string]string{"rows": {{"ic_code": "I1", "ic_name": "สินค้า 1", "balance_amount": "300.00", "amount_in": "120.00", "amount_out": "70.00"}, {"ic_code": "I2", "ic_name": "สินค้า 2", "balance_amount": "200.00", "amount_in": "80.00", "amount_out": "50.00"}}},
 			map[string][]map[string]string{"rows": {{"ic_code": "I1", "ic_name": "สินค้า 1", "balance_amount": "250.00", "amount_in": "100.00", "amount_out": "60.00"}}}
 	case StockReorder:

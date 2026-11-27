@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/bosocmputer/nextstep-dashboard-backend/internal/report"
@@ -75,6 +76,11 @@ func (store *ScheduleStore) Create(ctx context.Context, actorHash []byte, reques
 			return schedule.Schedule{}, fmt.Errorf("commit schedule replay: %w", err)
 		}
 		return replay, nil
+	}
+	if slices.Contains(input.ReportKeys, report.StockBalanceNonnegative) {
+		if err := lockTenantRecipientScheduleMutation(ctx, tx, tenantID); err != nil {
+			return schedule.Schedule{}, err
+		}
 	}
 	var tenantExists bool
 	if err := tx.QueryRow(ctx, `select exists(select 1 from tenants where id = $1)`, tenantID).Scan(&tenantExists); err != nil {
@@ -422,6 +428,13 @@ func getSchedule(ctx context.Context, queryer scheduleQuerier, tenantID, schedul
 }
 
 func replaceScheduleChildren(ctx context.Context, tx pgx.Tx, tenantID, scheduleID uuid.UUID, input schedule.Input) error {
+	selectable, err := stockReportSelectable(ctx, tx, tenantID, input.ReportKeys)
+	if err != nil {
+		return err
+	}
+	if !selectable {
+		return &schedule.ValidationError{Field: "reportKeys", Code: "REPORT_NOT_ENABLED"}
+	}
 	var existingKeyValues []string
 	if err := tx.QueryRow(ctx, `
 		select coalesce(array_agg(report_key), '{}')

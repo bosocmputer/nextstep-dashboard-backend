@@ -123,11 +123,11 @@ func TestValidateNormalizesOrderAndRejectsUserError(t *testing.T) {
 
 func TestValidateAcceptsTenReportsButRejectsEleven(t *testing.T) {
 	input := validInput(uuid.New())
-	input.ReportKeys = append([]report.Key(nil), report.Keys()...)
+	input.ReportKeys = append([]report.Key(nil), report.Keys()[:10]...)
 	if _, err := Validate(input); err != nil {
 		t.Fatalf("ten reports rejected: %v", err)
 	}
-	input.ReportKeys = append(input.ReportKeys, report.Keys()[0])
+	input.ReportKeys = append(input.ReportKeys, report.Keys()[10])
 	if _, err := Validate(input); err == nil {
 		t.Fatal("eleven reports accepted")
 	}

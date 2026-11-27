@@ -54,8 +54,8 @@ func TestMigrateCreatesFoundationAndIsIdempotent(t *testing.T) {
 	if err := pool.QueryRow(ctx, `select count(*) from report_definitions`).Scan(&reportCount); err != nil {
 		t.Fatalf("count report definitions: %v", err)
 	}
-	if reportCount != 10 {
-		t.Fatalf("report definition count = %d, want 10", reportCount)
+	if reportCount != 11 {
+		t.Fatalf("report definition count = %d, want 11", reportCount)
 	}
 	var hasDashboardJSON bool
 	if err := pool.QueryRow(ctx, `

@@ -62,6 +62,7 @@ var flexPresentationDefinitions = map[report.Key]flexPresentationDefinition{
 	report.GrossProfitByProduct:    {primary: "gross_profit_amount", supporting: []string{"gross_margin_percent", "net_amount"}, zeroText: "ไม่มีรายการขายสำหรับคำนวณกำไร"},
 	report.GrossProfitByARCustomer: {primary: "gross_profit_amount", supporting: []string{"gross_margin_percent", "net_amount"}, zeroText: "ไม่มีรายการขายสำหรับคำนวณกำไร"},
 	report.StockBalance:            {primary: "balance_amount", supporting: []string{"item_count"}, zeroText: "ไม่พบสินค้าคงเหลือ"},
+	report.StockBalanceNonnegative: {primary: "balance_amount", supporting: []string{"item_count"}, zeroText: "ไม่พบสินค้าคงเหลือ"},
 	report.StockReorder:            {primary: "reorder_item_count", supporting: []string{"shortage_qty"}, zeroText: "ไม่มีสินค้าต่ำกว่าจุดสั่งซื้อ"},
 	report.ARCustomerMovement:      {primary: "net_movement_amount", supporting: []string{"customer_count"}, zeroText: "ไม่มีความเคลื่อนไหวลูกหนี้"},
 	report.ARDebtReceipt:           {primary: "total_received_amount", supporting: []string{"receipt_count", "average_per_receipt"}, zeroText: "ไม่มีรายการรับชำระหนี้"},

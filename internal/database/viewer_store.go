@@ -64,10 +64,11 @@ func (store *ViewerStore) ListTenants(ctx context.Context, recipientID uuid.UUID
 		join tenants t on t.id = m.tenant_id
 		join line_recipients r on r.id = m.recipient_id and r.status = 'ACTIVE'
 		left join recipient_report_permissions p on p.tenant_id = m.tenant_id and p.recipient_id = m.recipient_id
+		  and (p.report_key <> $3 or t.stock_nonnegative_enabled)
 		where m.recipient_id = $1 and m.status = 'ACTIVE'
 		  and t.status = 'ACTIVE' and t.access_ends_at > $2
 		group by t.id
-		order by t.name, t.id`, recipientID, now)
+		order by t.name, t.id`, recipientID, now, report.StockBalanceNonnegative)
 	if err != nil {
 		return nil, fmt.Errorf("list viewer tenants: %w", err)
 	}
@@ -97,7 +98,8 @@ func (store *ViewerStore) ListReports(ctx context.Context, recipientID, tenantID
 		join line_recipients r on r.id = p.recipient_id and r.status = 'ACTIVE'
 		join tenants t on t.id = p.tenant_id and t.status = 'ACTIVE' and t.access_ends_at > $3
 		where p.recipient_id = $1 and p.tenant_id = $2
-		order by d.report_key`, recipientID, tenantID, now)
+		  and (p.report_key <> $4 or t.stock_nonnegative_enabled)
+		order by d.report_key`, recipientID, tenantID, now, report.StockBalanceNonnegative)
 	if err != nil {
 		return nil, fmt.Errorf("list viewer reports: %w", err)
 	}
@@ -123,7 +125,8 @@ func (store *ViewerStore) CanAccessReport(ctx context.Context, recipientID, tena
 		  join tenants t on t.id = p.tenant_id and t.status = 'ACTIVE' and t.access_ends_at > $4
 		  join line_recipients r on r.id = p.recipient_id and r.status = 'ACTIVE'
 		  where p.recipient_id = $1 and p.tenant_id = $2 and p.report_key = $3
-		)`, recipientID, tenantID, reportKey, now).Scan(&allowed)
+		    and (p.report_key <> $5 or t.stock_nonnegative_enabled)
+		)`, recipientID, tenantID, reportKey, now, report.StockBalanceNonnegative).Scan(&allowed)
 	if err != nil {
 		return false, fmt.Errorf("check viewer report permission: %w", err)
 	}

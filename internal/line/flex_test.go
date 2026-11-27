@@ -126,7 +126,7 @@ func TestRenderFlexConstrainsLongTenantAndNumericText(t *testing.T) {
 }
 
 func TestRenderFlexSupportsTenReportsButRejectsElevenOrIncompleteMetrics(t *testing.T) {
-	keys := report.Keys()
+	keys := report.Keys()[:10]
 	input := FlexInput{
 		TenantName: "Shop", Period: report.Period{DateFrom: "2026-07-01", DateTo: "2026-07-10"}, GeneratedAt: time.Now(),
 		ActionURL: "https://dashboard.nextstep-soft.com/app?deliveryRef=opaque",

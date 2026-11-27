@@ -28,6 +28,8 @@ func buildSummaryQueryPlan(key Key, period Period) (QueryPlan, error) {
 		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: summaryProfitSQL(grossProfitCustomerSQL, "ar_code"), Args: dateRangeArgs}}}
 	case StockBalance:
 		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: summaryStockSQL(stockBalanceSQL), Args: dateRangeArgs}}}
+	case StockBalanceNonnegative:
+		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: summaryStockSQL(stockBalanceNonnegativeQuery(stockBalanceSQL)), Args: dateRangeArgs}}}
 	case StockReorder:
 		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: summaryReorderSQL()}}}
 	case ARCustomerMovement:

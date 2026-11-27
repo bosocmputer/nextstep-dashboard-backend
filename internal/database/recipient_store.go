@@ -349,6 +349,13 @@ func (store *RecipientStore) ReplacePermissions(ctx context.Context, actorHash [
 	if storedVersion != version {
 		return recipient.StoredRecipient{}, recipient.ErrVersionConflict
 	}
+	selectable, err := stockReportSelectable(ctx, tx, tenantID, keys)
+	if err != nil {
+		return recipient.StoredRecipient{}, err
+	}
+	if !selectable {
+		return recipient.StoredRecipient{}, recipient.ErrPermissionInvalid
+	}
 	var existingKeyValues []string
 	if err := tx.QueryRow(ctx, `
 		select coalesce(array_agg(report_key), '{}')
