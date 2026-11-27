@@ -77,7 +77,9 @@ fi
 
 d exec -i "$container" pg_restore --username "$postgres_user" --dbname restorecheck --exit-on-error --no-owner --no-acl < "$backup_file"
 validated=$(d exec "$container" psql --username "$postgres_user" --dbname restorecheck --tuples-only --no-align --command \
-  "select (count(*) = 10 and (select max(version) from schema_migrations) >= 23) from report_definitions;" | tr -d '[:space:]')
+  "with schema_version as (select max(version) as value from schema_migrations)
+    select ((select count(*) from report_definitions) = case when value >= 31 then 11 else 10 end and value >= 23)
+    from schema_version;" | tr -d '[:space:]')
 if [ "$validated" != "t" ]; then
   echo "Isolated restore validation failed." >&2
   exit 1

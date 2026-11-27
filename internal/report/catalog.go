@@ -4,6 +4,8 @@ import "time"
 
 type Key string
 
+const MaxReportsPerLINECard = 11
+
 const (
 	SalesGoodsServices      Key = "sales_goods_services"
 	PurchaseGoodsPayables   Key = "purchase_goods_payables"

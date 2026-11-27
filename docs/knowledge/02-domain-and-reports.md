@@ -21,7 +21,7 @@ tags: [backend, domain, reports]
 | Notification run | Immutable materialized report set for one schedule occurrence |
 | Delivery | Per-recipient LINE send state and delivery-scoped access context |
 
-Permission does not automatically send a report. A LINE occurrence contains only the schedule report set, and every selected recipient must be eligible for that complete set.
+A LINE Card can include up to 11 selected reports. Permission does not automatically send a report. A LINE occurrence contains only the schedule report set, and every selected recipient must be eligible for that complete set.
 
 The non-negative stock report requires tenant opt-in before admins may grant recipient permissions or select it in LINE schedules. Disabling requires clearing these selections. It uses the original stock calculation and excludes negative item-level balance values before totals and rankings, including for chunked queries.
 

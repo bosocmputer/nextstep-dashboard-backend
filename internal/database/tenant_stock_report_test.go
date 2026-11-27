@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -83,7 +84,8 @@ func TestNonnegativeStockRequiresTenantOptInAndRecipientPermission(t *testing.T)
 	if err != nil || !allowed {
 		t.Fatalf("viewer permission = %v, error = %v", allowed, err)
 	}
-	if _, err := schedules.Create(ctx, actor, "schedule", "stock-opt-in-schedule", id, input, now); err != nil {
+	created, err := schedules.Create(ctx, actor, "schedule", "stock-opt-in-schedule", id, input, now)
+	if err != nil {
 		t.Fatalf("schedule with opt-in and grant = %v", err)
 	}
 	enabled = false
@@ -94,6 +96,27 @@ func TestNonnegativeStockRequiresTenantOptInAndRecipientPermission(t *testing.T)
 	allKeys := report.Keys()
 	if _, err := recipients.ReplacePermissions(ctx, actor, "grant-all", id, recipientID, allKeys, granted.PermissionsVersion, now); err != nil {
 		t.Fatal(err)
+	}
+	input.ReportKeys = allKeys
+	fullSchedule, err := schedules.Update(ctx, actor, "all-reports", id, created.ID, input, created.Version, now)
+	if err != nil || !slices.Equal(fullSchedule.ReportKeys, allKeys) {
+		t.Fatalf("schedule should keep all reports in order, got %v: %v", fullSchedule.ReportKeys, err)
+	}
+	if _, err := pool.Exec(ctx, `
+		insert into tenant_sml_connections (
+			tenant_id, endpoint_url, database_name, username_ciphertext, username_nonce,
+			password_ciphertext, password_nonce, encryption_key_id, readiness_status, last_tested_at
+		) values ($1, 'http://10.0.0.8/service', 'test', decode('01','hex'), decode('02','hex'), decode('03','hex'), decode('04','hex'), 'test', 'READY', $2)`, id, now); err != nil {
+		t.Fatal(err)
+	}
+	execution, err := schedules.MaterializeTest(ctx, actor, "materialize-eleven", "materialize-eleven-001", id, fullSchedule.ID, now)
+	if err != nil || len(execution.ReportRunIDs) != len(allKeys) {
+		t.Fatalf("LINE occurrence should materialize %d ordered reports, got %d: %v", len(allKeys), len(execution.ReportRunIDs), err)
+	}
+	var lastKey report.Key
+	if err := pool.QueryRow(ctx, `select report_key from notification_run_reports where notification_run_id = $1 and position = $2`,
+		execution.ID, len(allKeys)).Scan(&lastKey); err != nil || lastKey != allKeys[len(allKeys)-1] {
+		t.Fatalf("last LINE report = %q, error = %v", lastKey, err)
 	}
 	inputs := make([]report.EnqueueInput, 0, len(allKeys))
 	for _, key := range allKeys {

@@ -137,7 +137,7 @@ func Validate(input Input) (Input, error) {
 		return Input{}, err
 	}
 	input.BusinessDayCutoff = cutoff
-	if len(input.ReportKeys) < 1 || len(input.ReportKeys) > 10 {
+	if len(input.ReportKeys) < 1 || len(input.ReportKeys) > report.MaxReportsPerLINECard {
 		return Input{}, &ValidationError{Field: "reportKeys", Code: "INVALID_REPORTS"}
 	}
 	seenReports := make(map[report.Key]struct{}, len(input.ReportKeys))

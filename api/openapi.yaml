@@ -1727,7 +1727,7 @@ components:
       additionalProperties: false
       required: [reportKeys, selectedRecipientIds, page, pageSize]
       properties:
-        reportKeys: {type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
+        reportKeys: {type: array, minItems: 1, maxItems: 11, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
         selectedRecipientIds: {type: array, maxItems: 500, uniqueItems: true, items: {type: string, format: uuid}}
         search: {type: string, maxLength: 160}
         globalSearch: {type: string, minLength: 2, maxLength: 160}
@@ -1803,7 +1803,7 @@ components:
         timezone: {type: string, enum: [Asia/Bangkok]}
         periodPreset: {$ref: '#/components/schemas/PeriodPreset'}
         businessDayCutoff: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: Thai local cutoff required for the business day preset.}
-        reportKeys: {type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
+        reportKeys: {type: array, minItems: 1, maxItems: 11, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
         recipientIds: {type: array, minItems: 1, maxItems: 500, uniqueItems: true, items: {type: string, format: uuid}}
     SchedulePatch:
       type: object
@@ -1816,7 +1816,7 @@ components:
         timezone: {type: string, enum: [Asia/Bangkok]}
         periodPreset: {$ref: '#/components/schemas/PeriodPreset'}
         businessDayCutoff: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: Thai local cutoff required for the business day preset.}
-        reportKeys: {type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
+        reportKeys: {type: array, minItems: 1, maxItems: 11, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
         recipientIds: {type: array, minItems: 1, maxItems: 500, uniqueItems: true, items: {type: string, format: uuid}}
         version: {type: integer, minimum: 1}
     Schedule:
@@ -1847,7 +1847,7 @@ components:
       properties:
         periodPreset: {$ref: '#/components/schemas/PeriodPreset'}
         businessDayCutoff: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: Thai local cutoff required for the business day preset.}
-        reportKeys: {type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
+        reportKeys: {type: array, minItems: 1, maxItems: 11, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
         daysOfWeek: {type: array, minItems: 1, maxItems: 7, uniqueItems: true, items: {type: integer, minimum: 0, maximum: 6}}
         localTime: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
         timezone: {type: string, enum: [Asia/Bangkok]}
@@ -1909,7 +1909,7 @@ components:
         contextNote: {type: string, description: Optional executive context explaining an expected presentation limitation such as unavailable equal-time comparison.}
         generatedAt: {type: string, format: date-time}
         actionUrl: {type: string, format: uri}
-        reports: {type: array, minItems: 1, maxItems: 10, items: {$ref: '#/components/schemas/FlexPreviewReport'}}
+        reports: {type: array, minItems: 1, maxItems: 11, items: {$ref: '#/components/schemas/FlexPreviewReport'}}
         payloadBytes: {type: integer, minimum: 1, maximum: 30719}
         exampleScheduledFor: {type: string, format: date-time}
         mixedPeriods: {type: boolean}
@@ -1925,7 +1925,7 @@ components:
         scheduledFor: {type: string, format: date-time}
         status: {type: string, enum: [COLLECTING, FAILED]}
         safeErrorCode: {type: string}
-        reportRunIds: {type: array, minItems: 1, maxItems: 10, items: {type: string, format: uuid}}
+        reportRunIds: {type: array, minItems: 1, maxItems: 11, items: {type: string, format: uuid}}
     ReportRunStatus: {type: string, enum: [QUEUED, CLAIMED, RUNNING, SUCCEEDED, FAILED, CANCELLED, EXPIRED]}
     FailurePresentation:
       type: object
@@ -2438,7 +2438,7 @@ components:
       properties:
         reportKey: {$ref: '#/components/schemas/ReportKey'}
         label: {type: string}
-        position: {type: integer, minimum: 1, maximum: 10}
+        position: {type: integer, minimum: 1, maximum: 11}
         reportRunId: {type: string, format: uuid}
         snapshotStatus: {$ref: '#/components/schemas/DeliverySnapshotStatus'}
         summary: {$ref: '#/components/schemas/DashboardSnapshot'}
@@ -2453,7 +2453,7 @@ components:
         materializationVersion: {type: integer, minimum: 1}
         orderStatus: {type: string, enum: [EXACT, LEGACY]}
         dataStatus: {type: string, enum: [AVAILABLE, PARTIAL_EXPIRED, EXPIRED]}
-        reports: {type: array, minItems: 1, maxItems: 10, items: {$ref: '#/components/schemas/DeliveryContextReport'}}
+        reports: {type: array, minItems: 1, maxItems: 11, items: {$ref: '#/components/schemas/DeliveryContextReport'}}
     DeliveryReportContext:
       type: object
       additionalProperties: false
@@ -2472,8 +2472,8 @@ components:
         tenantId: {type: string, format: uuid}
         tenantName: {type: string}
         recipientDisplayName: {type: string, description: Decrypted recipient label for authenticated Admin display only.}
-        reportKeys: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/ReportKey'}, description: Immutable report set materialized for this delivery occurrence.}
-        reportCount: {type: integer, minimum: 0, maximum: 10}
+        reportKeys: {type: array, maxItems: 11, items: {$ref: '#/components/schemas/ReportKey'}, description: Immutable report set materialized for this delivery occurrence.}
+        reportCount: {type: integer, minimum: 0, maximum: 11}
         status: {type: string, enum: [PENDING, SENDING, ACCEPTED, RETRY_WAIT, UNCERTAIN, FAILED_PERMANENT]}
         attempt: {type: integer, minimum: 0}
         safeErrorCode: {type: string, nullable: true}

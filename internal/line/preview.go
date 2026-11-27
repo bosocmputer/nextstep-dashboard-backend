@@ -269,7 +269,7 @@ func validateFlexPreviewInput(input FlexPreviewInput) (FlexPreviewInput, error) 
 		return FlexPreviewInput{}, err
 	}
 	input.BusinessDayCutoff = cutoff
-	if len(input.ReportKeys) < 1 || len(input.ReportKeys) > 10 {
+	if len(input.ReportKeys) < 1 || len(input.ReportKeys) > report.MaxReportsPerLINECard {
 		return FlexPreviewInput{}, &FlexPreviewValidationError{Field: "reportKeys", Code: "INVALID_REPORTS"}
 	}
 	seen := make(map[report.Key]struct{}, len(input.ReportKeys))

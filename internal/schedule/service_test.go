@@ -121,15 +121,15 @@ func TestValidateNormalizesOrderAndRejectsUserError(t *testing.T) {
 	}
 }
 
-func TestValidateAcceptsTenReportsButRejectsEleven(t *testing.T) {
+func TestValidateAcceptsElevenReportsButRejectsTwelve(t *testing.T) {
 	input := validInput(uuid.New())
-	input.ReportKeys = append([]report.Key(nil), report.Keys()[:10]...)
+	input.ReportKeys = append([]report.Key(nil), report.Keys()...)
 	if _, err := Validate(input); err != nil {
-		t.Fatalf("ten reports rejected: %v", err)
+		t.Fatalf("eleven reports rejected: %v", err)
 	}
-	input.ReportKeys = append(input.ReportKeys, report.Keys()[10])
+	input.ReportKeys = append(input.ReportKeys, report.Keys()[0])
 	if _, err := Validate(input); err == nil {
-		t.Fatal("eleven reports accepted")
+		t.Fatal("twelve reports accepted")
 	}
 }
 
