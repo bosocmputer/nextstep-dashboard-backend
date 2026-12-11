@@ -6,9 +6,11 @@ import (
 	"time"
 )
 
-func TestCatalogKeepsStableTenReportContract(t *testing.T) {
+func TestCatalogKeepsStableThirteenReportContract(t *testing.T) {
 	want := []Key{
 		SalesGoodsServices,
+		SalesBillDiscount,
+		SalesItemLoss,
 		PurchaseGoodsPayables,
 		GrossProfitByProduct,
 		GrossProfitByARCustomer,

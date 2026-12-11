@@ -54,8 +54,8 @@ func TestMigrateCreatesFoundationAndIsIdempotent(t *testing.T) {
 	if err := pool.QueryRow(ctx, `select count(*) from report_definitions`).Scan(&reportCount); err != nil {
 		t.Fatalf("count report definitions: %v", err)
 	}
-	if reportCount != 11 {
-		t.Fatalf("report definition count = %d, want 11", reportCount)
+	if reportCount != 13 {
+		t.Fatalf("report definition count = %d, want 13", reportCount)
 	}
 	var hasDashboardJSON bool
 	if err := pool.QueryRow(ctx, `
@@ -149,11 +149,11 @@ func TestMigrateCreatesFoundationAndIsIdempotent(t *testing.T) {
 	}
 	var acceptsPositionEleven bool
 	if err := pool.QueryRow(ctx, `
-		select pg_get_constraintdef(oid) ~ 'position.*>= 1.*position.*<= 11'
+		select pg_get_constraintdef(oid) ~ 'position.*>= 1.*position.*<= 13'
 		from pg_constraint
 		where conrelid = 'notification_schedule_reports'::regclass
 		  and conname = 'notification_schedule_reports_position_check'`).Scan(&acceptsPositionEleven); err != nil || !acceptsPositionEleven {
-		t.Fatalf("notification schedule position constraint is not 1..11: accepts=%v err=%v", acceptsPositionEleven, err)
+		t.Fatalf("notification schedule position constraint is not 1..13: accepts=%v err=%v", acceptsPositionEleven, err)
 	}
 	var hasReportEvidence, hasIncidentEvidence bool
 	if err := pool.QueryRow(ctx, `select exists(select 1 from information_schema.columns where table_name = 'report_runs' and column_name = 'failure_stage')`).Scan(&hasReportEvidence); err != nil || !hasReportEvidence {

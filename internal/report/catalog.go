@@ -4,9 +4,11 @@ import "time"
 
 type Key string
 
-const MaxReportsPerLINECard = 11
+const MaxReportsPerLINECard = 13
 
 const (
+	SalesBillDiscount       Key = "sales_bill_discount"
+	SalesItemLoss           Key = "sales_item_loss"
 	SalesGoodsServices      Key = "sales_goods_services"
 	PurchaseGoodsPayables   Key = "purchase_goods_payables"
 	GrossProfitByProduct    Key = "gross_profit_by_product"
@@ -84,6 +86,8 @@ type Definition struct {
 
 var orderedDefinitions = []Definition{
 	definition(SalesGoodsServices, "รายงานขายสินค้าและบริการ", "SALES", false, DateRange, "document_count", "เอกสาร", "total_amount", "ยอดขาย"),
+	definition(SalesBillDiscount, "รายงานส่วนลดท้ายบิล", "SALES", true, DateRange, "bill_discount_amount", "ส่วนลดท้ายบิลรวม", "document_count", "จำนวนบิล"),
+	definition(SalesItemLoss, "รายงานขายสินค้าขายขาดทุน", "SALES", true, DateRange, "loss_amount", "ขาดทุนรวม", "document_count", "จำนวนบิล"),
 	definition(PurchaseGoodsPayables, "รายงานซื้อสินค้าและตั้งหนี้", "PURCHASE", true, DateRange, "document_count", "เอกสาร", "total_amount", "ยอดซื้อ"),
 	definition(GrossProfitByProduct, "กำไรขั้นต้นตามสินค้า", "GROSS_PROFIT", true, DateRange, "gross_profit_amount", "กำไรขั้นต้น", "gross_margin_percent", "อัตรากำไร"),
 	definition(GrossProfitByARCustomer, "กำไรขั้นต้นตามลูกหนี้", "GROSS_PROFIT", true, DateRange, "gross_profit_amount", "กำไรขั้นต้น", "gross_margin_percent", "อัตรากำไร"),

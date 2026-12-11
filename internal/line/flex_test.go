@@ -125,7 +125,7 @@ func TestRenderFlexConstrainsLongTenantAndNumericText(t *testing.T) {
 	}
 }
 
-func TestRenderFlexSupportsElevenReportsButRejectsTwelveOrIncompleteMetrics(t *testing.T) {
+func TestRenderFlexSupportsThirteenReportsButRejectsFourteenOrIncompleteMetrics(t *testing.T) {
 	keys := report.Keys()
 	input := FlexInput{
 		TenantName: "Shop", Period: report.Period{DateFrom: "2026-07-01", DateTo: "2026-07-10"}, GeneratedAt: time.Now(),
@@ -139,19 +139,37 @@ func TestRenderFlexSupportsElevenReportsButRejectsTwelveOrIncompleteMetrics(t *t
 		input.Reports = append(input.Reports, item)
 	}
 	if _, err := RenderFlex(input); err != nil {
-		t.Fatalf("eleven reports rejected: %v", err)
+		t.Fatalf("thirteen reports rejected: %v", err)
 	}
 	payload, err := RenderFlex(input)
 	if err != nil || len(payload) > softFlexPayloadBytes {
-		t.Fatalf("eleven-report payload = %d bytes, err = %v", len(payload), err)
+		t.Fatalf("thirteen-report payload = %d bytes, err = %v", len(payload), err)
 	}
 	if got := strings.Count(string(payload), "/report/"); got != len(keys) {
 		t.Fatalf("rendered %d report links, want %d", got, len(keys))
 	}
-	t.Logf("eleven-report Flex payload: %d bytes", len(payload))
+	t.Logf("thirteen-report Flex payload: %d bytes", len(payload))
+	// Use the real route shape and mixed per-report periods used by scheduled delivery.
+	for i := range input.Reports {
+		input.Reports[i].ActionURL += "?snapshotRunId=00000000-0000-0000-0000-000000000001&deliveryRef=" + strings.Repeat("A", 43)
+		input.Reports[i].Period = input.Period
+	}
+	input.Reports[4].Period.DateTo = "2026-07-09"
+	mixed, err := RenderFlex(input)
+	if err != nil || len(mixed) >= MaxFlexPayloadBytes || strings.Count(string(mixed), "/report/") != len(keys) {
+		t.Fatalf("mixed delivery payload = %d bytes: %v", len(mixed), err)
+	}
+	t.Logf("thirteen-report mixed delivery payload: %d bytes", len(mixed))
+	for i := range input.Reports {
+		input.Reports[i].ActionURL += "&example=" + strings.Repeat("x", 350)
+	}
+	compact, err := RenderFlex(input)
+	if err != nil || len(compact) >= MaxFlexPayloadBytes || strings.Count(string(compact), "/report/") != len(keys) {
+		t.Fatalf("compact delivery payload = %d bytes: %v", len(compact), err)
+	}
 	input.Reports = append(input.Reports, flexReport(keys[0]))
 	if _, err := RenderFlex(input); err == nil {
-		t.Fatal("twelve reports accepted in one bubble")
+		t.Fatal("fourteen reports accepted in one bubble")
 	}
 	input.Reports = []FlexReport{{Key: report.SalesGoodsServices, Metrics: map[string]string{"document_count": "1"}}}
 	if _, err := RenderFlex(input); err == nil {

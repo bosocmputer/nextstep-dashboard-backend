@@ -93,6 +93,10 @@ func detailQueryTemplates(key Key) []string {
 	switch key {
 	case SalesGoodsServices:
 		return []string{salesHeaderSQL, salesDetailSQL}
+	case SalesBillDiscount:
+		return []string{salesAdjustmentDetailSQL(salesBillDiscountSQL, "r.bill_discount_amount desc, r.doc_date, r.doc_no", false)}
+	case SalesItemLoss:
+		return []string{salesAdjustmentDetailSQL(salesItemLossSQL, "r.loss_amount desc, r.doc_date, r.doc_no, r.line_number", true)}
 	case PurchaseGoodsPayables:
 		return []string{purchaseHeaderSQL, purchaseDetailSQL}
 	case GrossProfitByProduct:
@@ -188,6 +192,8 @@ func buildQueryPlanForProjection(key Key, period Period, projection ResultKind) 
 			{Name: "headers", Query: Query{SQL: salesHeaderSQL, Args: dateRangeArgs}},
 			{Name: "details", Query: Query{SQL: salesDetailSQL, Args: dateRangeArgs}},
 		}
+	case SalesBillDiscount, SalesItemLoss:
+		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: detailQueryTemplates(key)[0], Args: dateRangeArgs}}}
 	case PurchaseGoodsPayables:
 		plan.Steps = []QueryStep{
 			{Name: "headers", Query: Query{SQL: purchaseHeaderSQL, Args: dateRangeArgs}},

@@ -58,6 +58,8 @@ type flexPresentationDefinition struct {
 
 var flexPresentationDefinitions = map[report.Key]flexPresentationDefinition{
 	report.SalesGoodsServices:      {primary: "total_amount", supporting: []string{"document_count", "average_per_document"}, zeroText: "ไม่มีรายการขายในช่วงนี้"},
+	report.SalesBillDiscount:       {primary: "bill_discount_amount", supporting: []string{"document_count"}, zeroText: "ไม่มีบิลที่ให้ส่วนลดท้ายบิล"},
+	report.SalesItemLoss:           {primary: "loss_amount", supporting: []string{"document_count"}, zeroText: "ไม่พบรายการขายต่ำกว่าทุน"},
 	report.PurchaseGoodsPayables:   {primary: "total_amount", supporting: []string{"document_count", "average_per_document"}, zeroText: "ไม่มีรายการซื้อในช่วงนี้"},
 	report.GrossProfitByProduct:    {primary: "gross_profit_amount", supporting: []string{"gross_margin_percent", "net_amount"}, zeroText: "ไม่มีรายการขายสำหรับคำนวณกำไร"},
 	report.GrossProfitByARCustomer: {primary: "gross_profit_amount", supporting: []string{"gross_margin_percent", "net_amount"}, zeroText: "ไม่มีรายการขายสำหรับคำนวณกำไร"},

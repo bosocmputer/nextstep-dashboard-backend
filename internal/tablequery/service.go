@@ -171,12 +171,12 @@ func validReportRunFilters(filters ReportRunFilters) bool {
 	}
 	for _, value := range filters.Sources {
 		switch value {
-		case report.SourceDashboard, report.SourceSchedule, report.SourceBackground:
+		case report.SourceDashboard, report.SourceSchedule, report.SourceBackground, report.SourceAdmin:
 		default:
 			return false
 		}
 	}
-	return len(filters.Statuses) <= 7 && len(filters.ReportKeys) <= len(report.Keys()) && len(filters.Sources) <= 3
+	return len(filters.Statuses) <= 7 && len(filters.ReportKeys) <= len(report.Keys()) && len(filters.Sources) <= 4
 }
 func validDeliveryFilters(filters DeliveryFilters) bool {
 	for _, value := range filters.Statuses {

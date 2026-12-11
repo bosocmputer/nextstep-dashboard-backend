@@ -53,6 +53,10 @@ func (store *ReportStore) Enqueue(ctx context.Context, input report.EnqueueInput
 	if input.Source == report.SourceBackground && (input.RequestedByRecipient != nil || input.ExecutionKey == "" || input.ResultKind != report.ResultSummary) {
 		return report.Run{}, report.ErrRunForbidden
 	}
+
+	if input.Source == report.SourceAdmin && (input.RequestedByRecipient != nil || len(input.AdminActorHash) == 0) {
+		return report.Run{}, report.ErrRunForbidden
+	}
 	tx, err := store.pool.Begin(ctx)
 	if err != nil {
 		return report.Run{}, fmt.Errorf("begin enqueue report: %w", err)
@@ -89,7 +93,7 @@ func (store *ReportStore) Enqueue(ctx context.Context, input report.EnqueueInput
 	}
 
 	existing, replayErr := findRunByIdempotency(ctx, tx, input.TenantID, input.Source, input.IdempotencyKey, now)
-	if replayErr == nil && (existing.ReportKey != input.ReportKey || existing.Period.Preset != input.Period.Preset || existing.Period.DateFrom != input.Period.DateFrom || existing.Period.DateTo != input.Period.DateTo) {
+	if replayErr == nil && (existing.ResultKind != input.ResultKind || existing.ReportKey != input.ReportKey || existing.Period.Preset != input.Period.Preset || existing.Period.DateFrom != input.Period.DateFrom || existing.Period.DateTo != input.Period.DateTo) {
 		return report.Run{}, report.ErrRunIdempotencyConflict
 	}
 	if replayErr != nil && !errors.Is(replayErr, report.ErrRunNotFound) {
@@ -128,7 +132,7 @@ func (store *ReportStore) Enqueue(ctx context.Context, input report.EnqueueInput
 		return existing, nil
 	}
 	reserveHalfOpenProbe := false
-	if input.Source == report.SourceDashboard {
+	if input.Source == report.SourceDashboard || input.Source == report.SourceAdmin {
 		var openUntil *time.Time
 		var halfOpenRunID *uuid.UUID
 		circuitErr := tx.QueryRow(ctx, `
@@ -203,6 +207,21 @@ func (store *ReportStore) Enqueue(ctx context.Context, input report.EnqueueInput
 		}
 	}
 
+	if input.Source == report.SourceAdmin {
+		if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended($1, 0))`, input.TenantID.String()+":admin-report"); err != nil {
+			return report.Run{}, fmt.Errorf("lock admin report admission: %w", err)
+		}
+		var active bool
+		if err := tx.QueryRow(ctx, `select exists(select 1 from report_runs
+			where tenant_id = $1 and source = 'ADMIN' and status in ('QUEUED','CLAIMED','RUNNING'))`,
+			input.TenantID).Scan(&active); err != nil {
+			return report.Run{}, fmt.Errorf("check active admin report runs: %w", err)
+		}
+		if active {
+			return report.Run{}, report.ErrRunConcurrencyLimit
+		}
+	}
+
 	var reportDefinitionVersion string
 	var dataSourceVersion int
 	if err := tx.QueryRow(ctx, `
@@ -249,11 +268,17 @@ func (store *ReportStore) Enqueue(ctx context.Context, input report.EnqueueInput
 	if err != nil {
 		return report.Run{}, fmt.Errorf("insert report run: %w", err)
 	}
+	if input.Source == report.SourceAdmin {
+		metadata, _ := json.Marshal(map[string]string{"reportKey": string(input.ReportKey), "projection": string(input.ResultKind)})
+		if err := insertAudit(ctx, tx, input.TenantID, input.AdminActorHash, "ADMIN_REPORT_RUN_CREATED", "REPORT_RUN", created.ID.String(), input.AdminRequestID, nil, metadata, now); err != nil {
+			return report.Run{}, err
+		}
+	}
 	if reserveHalfOpenProbe {
 		result, reserveErr := tx.Exec(ctx, `
 			update tenant_sml_circuits
 			set half_open_run_id = $2, updated_at = $3
-			where tenant_id = $1 and open_until > $3 and half_open_run_id is null`, input.TenantID, created.ID, now)
+			where tenant_id = $1 and open_until <= $3 and half_open_run_id is null`, input.TenantID, created.ID, now)
 		if reserveErr != nil {
 			return report.Run{}, fmt.Errorf("reserve tenant SML half-open probe: %w", reserveErr)
 		}
@@ -409,7 +434,7 @@ func (store *ReportStore) Claim(ctx context.Context, workerID string, lease time
 		    where candidate_connection.tenant_id = r.tenant_id
 		  )
 		  and not (
-		    r.source in ('DASHBOARD', 'BACKGROUND')
+		    r.source in ('DASHBOARD', 'BACKGROUND', 'ADMIN')
 		    and r.report_key in ('stock_balance', 'stock_balance_nonnegative', 'ar_customer_movement')
 		    and exists (
 		      select 1
@@ -827,7 +852,7 @@ func (store *ReportStore) Complete(ctx context.Context, runID uuid.UUID, workerI
 		return fmt.Errorf("clear prior report rows: %w", err)
 	}
 	expiresAt := now.Add(24 * time.Hour)
-	if persistRows && source == report.SourceDashboard && len(summary.Rows) > 0 {
+	if persistRows && (source == report.SourceDashboard || source == report.SourceAdmin) && len(summary.Rows) > 0 {
 		copied, err := tx.CopyFrom(
 			ctx,
 			pgx.Identifier{"report_run_rows"},
@@ -965,7 +990,7 @@ func (store *ReportStore) ListLatestDashboards(ctx context.Context, tenantID uui
 		    and r.query_plan_fingerprint = requested.query_plan_fingerprint
 		  join report_definitions d on d.report_key = r.report_key and d.version = r.report_definition_version
 		  join tenant_sml_connections c on c.tenant_id = r.tenant_id and c.version = r.data_source_version
-		  where r.status = 'SUCCEEDED' and r.dashboard_json <> '{}'::jsonb
+		  where r.status = 'SUCCEEDED' and r.source <> 'ADMIN' and r.dashboard_json <> '{}'::jsonb
 		  order by requested.ordinal, r.finished_at desc nulls last, r.id desc
 		)
 		select id, report_key, dashboard_json, period_from, period_to,

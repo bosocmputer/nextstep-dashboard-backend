@@ -92,6 +92,7 @@ func main() {
 			Logger:          logger,
 			Readiness:       pool,
 			AdminAuth:       adminService,
+			AdminReports:    database.NewReportStore(pool),
 			Tenants:         tenantService,
 			SMLConnections:  smlService,
 			Recipients:      recipientService,

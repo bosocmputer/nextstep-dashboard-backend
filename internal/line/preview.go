@@ -209,6 +209,8 @@ func previewMetricMetadata(reportKey report.Key, key string) (string, report.Met
 		label string
 		unit  report.MetricUnit
 	}{
+		"bill_discount_amount":  {"ส่วนลดท้ายบิลรวม", report.UnitTHB},
+		"loss_amount":           {"ขาดทุนรวม", report.UnitTHB},
 		"total_amount":          {"ยอดรวม", report.UnitTHB},
 		"document_count":        {"จำนวนเอกสาร", report.UnitCount},
 		"average_per_document":  {"ยอดเฉลี่ยต่อเอกสาร", report.UnitTHB},

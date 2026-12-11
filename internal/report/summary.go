@@ -67,6 +67,22 @@ func Summarize(key Key, steps map[string][]map[string]string) (SummaryResult, er
 		result.Reconciliation["headerTotal"] = money(metricTotal)
 		result.Reconciliation["detailTotal"] = money(detailTotal)
 		result.Reconciliation["difference"] = money(new(big.Rat).Sub(metricTotal, detailTotal))
+	case SalesBillDiscount, SalesItemLoss:
+		amount := "bill_discount_amount"
+		if key == SalesItemLoss {
+			amount = "loss_amount"
+		}
+		total, sumErr := summaryDecimalOr(steps, amount, rows, amount)
+		if sumErr != nil {
+			return SummaryResult{}, sumErr
+		}
+		result.Metrics[amount] = money(total)
+		bills := make(map[[2]string]struct{})
+		for _, row := range realSummaryRows(rows) {
+			bills[[2]string{row["doc_date"], row["doc_no"]}] = struct{}{}
+		}
+		result.Metrics["document_count"] = summaryMetricOr(steps, "document_count", strconv.Itoa(len(bills)))
+		result.Metrics["item_count"] = strconv.Itoa(result.RowCount)
 	case GrossProfitByProduct, GrossProfitByARCustomer:
 		amountSale, e1 := summaryDecimalOr(steps, "amount_sale", rows, "amount_sale")
 		costSale, e2 := summaryDecimalOr(steps, "cost_sale", rows, "cost_sale")

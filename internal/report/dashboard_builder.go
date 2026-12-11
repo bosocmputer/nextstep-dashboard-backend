@@ -135,6 +135,10 @@ func buildDashboardMetrics(key Key, current, previous SummaryResult, currentStep
 			return nil, err
 		}
 		return []dashboardMetricInput{metric("total_amount", label, UnitTHB), metric("document_count", "จำนวนเอกสาร", UnitCount), averageMetric}, nil
+	case SalesBillDiscount:
+		return []dashboardMetricInput{metric("bill_discount_amount", "ส่วนลดท้ายบิลรวม", UnitTHB), metric("document_count", "จำนวนบิลที่ลด", UnitCount)}, nil
+	case SalesItemLoss:
+		return []dashboardMetricInput{metric("loss_amount", "ขาดทุนรวม", UnitTHB), metric("document_count", "จำนวนบิลที่ขาดทุน", UnitCount), metric("item_count", "จำนวนรายการที่ขาดทุน", UnitCount)}, nil
 	case GrossProfitByProduct, GrossProfitByARCustomer:
 		return []dashboardMetricInput{
 			metric("gross_profit_amount", "กำไรขั้นต้น", UnitTHB),
@@ -240,6 +244,13 @@ func buildDashboardVisualizations(key Key, period, comparisonPeriod Period, curr
 		}
 		ranking, err := buildRanking("top_products", "สินค้าทำยอดขายสูงสุด", UnitTHB, currentSteps["details"], "item_code", "item_name", func(row map[string]string) (*big.Rat, error) { return decimal(row["sum_amount"]) }, false)
 		return compactVisualizations(trend, ranking), err
+	case SalesBillDiscount, SalesItemLoss:
+		amount, title := "bill_discount_amount", "แนวโน้มส่วนลดท้ายบิล"
+		if key == SalesItemLoss {
+			amount, title = "loss_amount", "แนวโน้มยอดขาดทุน"
+		}
+		trend, err := buildTrend(amount+"_trend", title, UnitTHB, period, comparisonPeriod, currentSteps["rows"], previousSteps["rows"], amount)
+		return compactVisualizations(trend), err
 	case PurchaseGoodsPayables:
 		trend, err := buildTrend("purchase_trend", "แนวโน้มยอดซื้อ", UnitTHB, period, comparisonPeriod, currentSteps["headers"], previousSteps["headers"], "total_amount")
 		if err != nil {

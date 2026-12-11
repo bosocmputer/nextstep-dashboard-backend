@@ -131,30 +131,42 @@ func RenderFlexWithStats(input FlexInput) (result FlexRenderResult, err error) {
 	summaryLabel := flexReportSummary(input.Period, input.Reports, mixedPeriods, localGeneratedAt)
 
 	zeroReportCount := 0
-	bodyContents := []any{
-		map[string]any{"type": "text", "text": input.TenantName, "size": "xl", "color": flexTextColor, "weight": "bold", "wrap": true, "maxLines": 2, "adjustMode": "shrink-to-fit", "scaling": true},
-		flexText(summaryLabel, "sm", flexMutedColor, false, true, "sm"),
-		flexText(runeCountLabel(len(presentations)), "xs", "#94A3B8", false, true, "xs"),
-	}
-	if note := flexContextNote(input.Period); note != "" && !mixedPeriods {
-		bodyContents = append(bodyContents, flexText(note, "xs", flexMutedColor, false, true, "sm"))
-	}
-	lastCategory := ""
-	for index, item := range presentations {
-		if item.CategoryLabel != lastCategory {
-			bodyContents = append(bodyContents, flexText(item.CategoryLabel, "xs", flexMutedColor, true, true, "lg"))
-			lastCategory = item.CategoryLabel
-		}
+	for _, item := range presentations {
 		if item.DataState == FlexDataZero {
 			zeroReportCount++
 		}
-		boxPeriodLabel := ""
-		if mixedPeriods {
-			boxPeriodLabel = flexReportPeriodLabel(item.Key, reportPeriods[index], input.GeneratedAt.In(location))
-		}
-		bodyContents = append(bodyContents, reportBox(item, boxPeriodLabel))
 	}
-	bodyContents = append(bodyContents, flexText("สร้างเมื่อ "+thaiShortDate(localGeneratedAt)+" · "+localGeneratedAt.Format("15:04")+" น. เวลาไทย", "xs", "#94A3B8", false, true, "lg"))
+	buildBody := func(compact bool) []any {
+		body := []any{
+			map[string]any{"type": "text", "text": input.TenantName, "size": "xl", "color": flexTextColor, "weight": "bold", "wrap": true, "maxLines": 2, "adjustMode": "shrink-to-fit", "scaling": true},
+			flexText(summaryLabel, "sm", flexMutedColor, false, true, "sm"),
+			flexText(runeCountLabel(len(presentations)), "xs", "#94A3B8", false, true, "xs"),
+		}
+		if note := flexContextNote(input.Period); note != "" && !mixedPeriods {
+			body = append(body, flexText(note, "xs", flexMutedColor, false, true, "sm"))
+		}
+		lastCategory := ""
+		for index, item := range presentations {
+			if item.CategoryLabel != lastCategory {
+				body = append(body, flexText(item.CategoryLabel, "xs", flexMutedColor, true, true, "lg"))
+				lastCategory = item.CategoryLabel
+			}
+			boxPeriodLabel := ""
+			if mixedPeriods {
+				boxPeriodLabel = flexReportPeriodLabel(item.Key, reportPeriods[index], localGeneratedAt)
+			}
+			if compact {
+				item.Supporting = nil
+				item.Comparison = nil
+				if item.Attention != nil && item.Attention.Severity == FlexAttentionInfo {
+					item.Attention = nil
+				}
+			}
+			body = append(body, reportBox(item, boxPeriodLabel))
+		}
+		return append(body, flexText("สร้างเมื่อ "+thaiShortDate(localGeneratedAt)+" · "+localGeneratedAt.Format("15:04")+" น. เวลาไทย", "xs", "#94A3B8", false, true, "lg"))
+	}
+	body := map[string]any{"type": "box", "layout": "vertical", "paddingAll": "18px", "contents": buildBody(false)}
 
 	message := map[string]any{
 		"type":    "flex",
@@ -168,7 +180,7 @@ func RenderFlexWithStats(input FlexInput) (result FlexRenderResult, err error) {
 					flexText("สรุปผู้บริหาร", "xs", flexSubtitleColor, false, false, "xs"),
 				},
 			},
-			"body": map[string]any{"type": "box", "layout": "vertical", "paddingAll": "18px", "contents": bodyContents},
+			"body": body,
 			"footer": map[string]any{
 				"type": "box", "layout": "vertical", "paddingAll": "16px",
 				"contents": []any{map[string]any{
@@ -179,6 +191,10 @@ func RenderFlexWithStats(input FlexInput) (result FlexRenderResult, err error) {
 		},
 	}
 	payload, err := json.Marshal(message)
+	if err == nil && len(payload) >= MaxFlexPayloadBytes {
+		body["contents"] = buildBody(true)
+		payload, err = json.Marshal(message)
+	}
 	if err != nil || len(payload) >= MaxFlexPayloadBytes {
 		return result, ErrFlexInputInvalid
 	}
