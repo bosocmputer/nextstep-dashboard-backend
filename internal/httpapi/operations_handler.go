@@ -67,7 +67,7 @@ func registerOperationsRoutes(router interface {
 		if raw := request.URL.Query().Get("source"); raw != "" {
 			value := report.Source(raw)
 			switch value {
-			case report.SourceDashboard, report.SourceSchedule, report.SourceBackground:
+			case report.SourceDashboard, report.SourceSchedule, report.SourceBackground, report.SourceAdmin:
 				source = &value
 			default:
 				writeProblem(response, request, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Report source is invalid.", false)

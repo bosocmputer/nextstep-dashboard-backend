@@ -187,12 +187,23 @@ func validReportContext(work Work) bool {
 	if err != nil {
 		return false
 	}
+	preset, cutoff := work.SchedulePeriodPreset, ""
+	for _, result := range reports {
+		if result.Period.Preset == report.BusinessDay {
+			end, parseErr := time.Parse(time.RFC3339, result.Period.WindowEnd)
+			if parseErr != nil {
+				return false
+			}
+			preset, cutoff = report.BusinessDay, end.In(location).Format("15:04")
+			break
+		}
+	}
 	for _, result := range reports {
 		definition, ok := report.DefinitionFor(result.Key)
 		if !ok {
 			return false
 		}
-		expected, err := schedule.ResolveEffectivePeriod(work.SchedulePeriodPreset, definition.ParameterKind, location, work.ScheduledFor)
+		expected, err := schedule.ResolveEffectivePeriod(preset, definition.ParameterKind, location, work.ScheduledFor, cutoff)
 		if err != nil || expected != result.Period {
 			return false
 		}

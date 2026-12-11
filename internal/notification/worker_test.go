@@ -185,3 +185,27 @@ func TestWorkerFailsSafelyWhenNoReportOrRecipientCanBeDelivered(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkerPublishesBusinessDayUsingMaterializedWindowAfterScheduleEdit(t *testing.T) {
+	loc, _ := time.LoadLocation("Asia/Bangkok")
+	occurrence := time.Date(2026, 11, 28, 2, 15, 0, 0, loc)
+	window, err := report.ResolveBusinessDay("02:00", loc, occurrence)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &memoryNotificationStore{work: Work{
+		ID: uuid.New(), TenantID: uuid.New(), TenantName: "Shop", Timezone: "Asia/Bangkok",
+		SchedulePeriodPreset: report.Yesterday, ScheduledFor: occurrence,
+		Reports: []ReportResult{
+			{RunID: uuid.New(), Key: report.SalesGoodsServices, Period: window, FinishedAt: occurrence, Metrics: map[string]string{"document_count": "2", "total_amount": "30.00"}},
+			{RunID: uuid.New(), Key: report.StockBalance, Period: report.Period{Preset: report.AsOfRun, DateFrom: "2026-11-28", DateTo: "2026-11-28"}, FinishedAt: occurrence, Metrics: map[string]string{"item_count": "10", "balance_amount": "99.00"}},
+		},
+		Targets: []Target{{RecipientID: uuid.New(), ReportKeys: []report.Key{report.SalesGoodsServices, report.StockBalance}}},
+	}}
+	if err := testNotificationWorker(t, store, occurrence).ProcessOne(context.Background()); err != nil || store.failedCode != "" || len(store.published) != 1 {
+		t.Fatalf("business occurrence: %v, failure=%q, published=%d", err, store.failedCode, len(store.published))
+	}
+	if !strings.Contains(string(store.published[0].Payload), "ถึงก่อน") {
+		t.Fatal("published message must show the cutoff as exclusive")
+	}
+}

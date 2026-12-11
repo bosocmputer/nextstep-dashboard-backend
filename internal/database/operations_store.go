@@ -138,7 +138,7 @@ func (store *OperationsStore) ListReportRuns(ctx context.Context, filter operati
 		                 and active_connection.endpoint_host_key = candidate_connection.endpoint_host_key) >= $11 then 'HOST_BUSY'
 		         when r.source <> 'SCHEDULE' and (
 		           (select count(*) from report_runs active where active.status in ('CLAIMED', 'RUNNING') and active.source <> 'SCHEDULE') >= $12
-		           or (r.report_key in ('stock_balance', 'ar_customer_movement') and exists (
+		           or (r.report_key in ('stock_balance', 'stock_balance_nonnegative', 'ar_customer_movement') and exists (
 		             select 1 from notification_schedules schedule
 		             join tenant_sml_connections scheduled_connection on scheduled_connection.tenant_id = schedule.tenant_id
 		             join tenant_sml_connections candidate_connection on candidate_connection.tenant_id = r.tenant_id

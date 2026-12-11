@@ -297,7 +297,7 @@ func parseTenantReportList(name, raw string) ([]string, error) {
 	if strings.TrimSpace(raw) == "" {
 		return []string{}, nil
 	}
-	allowed := map[string]struct{}{"stock_balance": {}, "ar_customer_movement": {}}
+	allowed := map[string]struct{}{"stock_balance": {}, "stock_balance_nonnegative": {}, "ar_customer_movement": {}}
 	result := make([]string, 0)
 	seen := make(map[string]struct{})
 	for _, part := range strings.Split(raw, ",") {
@@ -311,7 +311,7 @@ func parseTenantReportList(name, raw string) ([]string, error) {
 		}
 		reportKey := strings.TrimSpace(fields[1])
 		if _, ok := allowed[reportKey]; !ok {
-			return nil, fmt.Errorf("%s supports only stock_balance and ar_customer_movement", name)
+			return nil, fmt.Errorf("%s supports only stock_balance, stock_balance_nonnegative and ar_customer_movement", name)
 		}
 		canonical := tenantID.String() + "/" + reportKey
 		if _, exists := seen[canonical]; !exists {

@@ -35,19 +35,20 @@ type ScheduleTestSendAPI interface {
 }
 
 type scheduleInputBody struct {
-	Name         string        `json:"name"`
-	DaysOfWeek   []int         `json:"daysOfWeek"`
-	LocalTime    string        `json:"localTime"`
-	Timezone     string        `json:"timezone"`
-	PeriodPreset report.Preset `json:"periodPreset"`
-	ReportKeys   []report.Key  `json:"reportKeys"`
-	RecipientIDs []uuid.UUID   `json:"recipientIds"`
+	Name              string        `json:"name"`
+	DaysOfWeek        []int         `json:"daysOfWeek"`
+	LocalTime         string        `json:"localTime"`
+	Timezone          string        `json:"timezone"`
+	PeriodPreset      report.Preset `json:"periodPreset"`
+	BusinessDayCutoff string        `json:"businessDayCutoff,omitempty"`
+	ReportKeys        []report.Key  `json:"reportKeys"`
+	RecipientIDs      []uuid.UUID   `json:"recipientIds"`
 }
 
 func (body scheduleInputBody) input() schedule.Input {
 	return schedule.Input{
 		Name: body.Name, DaysOfWeek: body.DaysOfWeek, LocalTime: body.LocalTime, Timezone: body.Timezone,
-		PeriodPreset: body.PeriodPreset, ReportKeys: body.ReportKeys, RecipientIDs: body.RecipientIDs,
+		PeriodPreset: body.PeriodPreset, BusinessDayCutoff: body.BusinessDayCutoff, ReportKeys: body.ReportKeys, RecipientIDs: body.RecipientIDs,
 	}
 }
 

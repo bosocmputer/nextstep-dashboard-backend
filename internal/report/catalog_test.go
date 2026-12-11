@@ -6,13 +6,15 @@ import (
 	"time"
 )
 
-func TestCatalogKeepsStableTenReportContract(t *testing.T) {
+func TestCatalogKeepsStableThirteenReportContract(t *testing.T) {
 	want := []Key{
 		SalesGoodsServices,
+		SalesBillDiscount,
+		SalesItemLoss,
 		PurchaseGoodsPayables,
 		GrossProfitByProduct,
 		GrossProfitByARCustomer,
-		StockBalance,
+		StockBalance, StockBalanceNonnegative,
 		StockReorder,
 		ARCustomerMovement,
 		ARDebtReceipt,
@@ -68,7 +70,7 @@ func TestReportDefinitionsExposeSafeRefreshClasses(t *testing.T) {
 func TestOnlyValidatedHeavyReportsAdvertiseChunkSafety(t *testing.T) {
 	for _, key := range Keys() {
 		definition, _ := DefinitionFor(key)
-		wantChunkSafe := key == StockBalance || key == ARCustomerMovement
+		wantChunkSafe := key == StockBalance || key == StockBalanceNonnegative || key == ARCustomerMovement
 		if definition.ChunkSafe != wantChunkSafe {
 			t.Fatalf("DefinitionFor(%s).ChunkSafe = %v, want %v", key, definition.ChunkSafe, wantChunkSafe)
 		}

@@ -181,7 +181,7 @@ func (worker *ReportWorker) ProcessOne(ctx context.Context) error {
 	if err := worker.store.UpdateProgress(ctx, run.ID, worker.workerID, report.ProgressSavingResult, completedSteps, totalProgressSteps, worker.now().UTC()); err != nil {
 		return err
 	}
-	persistRows := run.Source == report.SourceDashboard && run.ResultKind != report.ResultSummary
+	persistRows := (run.Source == report.SourceDashboard || run.Source == report.SourceAdmin) && run.ResultKind != report.ResultSummary
 	return worker.store.Complete(ctx, run.ID, worker.workerID, summary, persistRows, worker.now().UTC())
 }
 

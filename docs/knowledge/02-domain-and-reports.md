@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-07-19
+last_verified: 2026-12-11
 source_of_truth: [internal/report/catalog.go, internal/tenant/model.go, internal/schedule/service.go, internal/tablequery/service.go, api/openapi.yaml]
 tags: [backend, domain, reports]
 ---
@@ -21,7 +21,9 @@ tags: [backend, domain, reports]
 | Notification run | Immutable materialized report set for one schedule occurrence |
 | Delivery | Per-recipient LINE send state and delivery-scoped access context |
 
-Permission does not automatically send a report. A LINE occurrence contains only the schedule report set, and every selected recipient must be eligible for that complete set.
+A LINE Card can include up to 13 selected reports. Permission does not automatically send a report. A LINE occurrence contains only the schedule report set, and every selected recipient must be eligible for that complete set.
+
+The non-negative stock report is available in the Admin report pickers for every tenant. The first explicit recipient grant activates the tenant flag in the same transaction; existing grants and schedules are never backfilled. Every selected LINE recipient still needs a grant. The legacy tenant flag can be disabled through the API only after clearing these selections. It uses the original stock calculation and excludes negative item-level balance values before totals and rankings, including for chunked queries.
 
 ## Approved Report Catalog
 
@@ -31,10 +33,13 @@ This block is generated from `report.Definitions()`. Do not edit it manually.
 | Key | Thai label | Version | Status | Period mode | Refresh class | Chunk safe |
 | --- | --- | --- | --- | --- | --- | --- |
 | `sales_goods_services` | รายงานขายสินค้าและบริการ | `1.0.0` | `ACTIVE` | `DATE_RANGE` | `FAST` | `false` |
+| `sales_bill_discount` | รายงานส่วนลดท้ายบิล | `1.0.0` | `ACTIVE` | `DATE_RANGE` | `STANDARD` | `false` |
+| `sales_item_loss` | รายงานขายสินค้าขายขาดทุน | `1.0.0` | `ACTIVE` | `DATE_RANGE` | `STANDARD` | `false` |
 | `purchase_goods_payables` | รายงานซื้อสินค้าและตั้งหนี้ | `1.0.0` | `ACTIVE` | `DATE_RANGE` | `STANDARD` | `false` |
 | `gross_profit_by_product` | กำไรขั้นต้นตามสินค้า | `1.0.0` | `ACTIVE` | `DATE_RANGE` | `STANDARD` | `false` |
 | `gross_profit_by_ar_customer` | กำไรขั้นต้นตามลูกหนี้ | `1.0.0` | `ACTIVE` | `DATE_RANGE` | `STANDARD` | `false` |
 | `stock_balance` | รายงานสต็อกคงเหลือ | `1.0.0` | `ACTIVE` | `AS_OF_DATE` | `HEAVY` | `true` |
+| `stock_balance_nonnegative` | รายงานสต็อกคงเหลือ (ไม่รวมมูลค่าติดลบ) | `1.0.0` | `ACTIVE` | `AS_OF_DATE` | `HEAVY` | `true` |
 | `stock_reorder` | รายงานสินค้าถึงจุดสั่งซื้อ | `1.0.0` | `ACTIVE` | `CURRENT_ONLY` | `STANDARD` | `false` |
 | `ar_customer_movement` | รายงานความเคลื่อนไหวลูกหนี้ | `1.0.0` | `ACTIVE` | `AS_OF_DATE` | `HEAVY` | `true` |
 | `ar_debt_receipt` | รายงานรับชำระหนี้ | `1.0.0` | `ACTIVE` | `DATE_RANGE` | `FAST` | `false` |
@@ -51,6 +56,7 @@ The catalog owns labels, version, status, selection policy, period mode, metrics
 - As-of reports use one effective date derived from the schedule/viewer selection.
 - Current-only reports do not claim historical behavior.
 - Schedule preview, due execution, and test send must share the effective-period resolver.
+- The business-day schedule uses the latest closed daily window at the Bangkok cutoff as of the scheduled send. Date-range queries include the opening instant and exclude the cutoff instant. Date and current snapshots retain their respective send-date and current-time semantics.
 
 ## Lifecycle Rules
 

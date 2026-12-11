@@ -38,26 +38,28 @@ type CreateInput struct {
 }
 
 type PatchInput struct {
-	Name         *string
-	Timezone     *string
-	Status       *Status
-	AccessEndsAt *time.Time
-	Version      int
+	StockNonnegativeEnabled *bool
+	Name                    *string
+	Timezone                *string
+	Status                  *Status
+	AccessEndsAt            *time.Time
+	Version                 int
 }
 
 type Tenant struct {
-	ID             uuid.UUID  `json:"id"`
-	Slug           string     `json:"slug"`
-	Name           string     `json:"name"`
-	Timezone       string     `json:"timezone"`
-	Status         Status     `json:"status"`
-	AccessEndsAt   time.Time  `json:"accessEndsAt"`
-	Version        int        `json:"version"`
-	SMLReadiness   string     `json:"smlReadiness"`
-	NextScheduleAt *time.Time `json:"nextScheduleAt"`
-	ViewerURL      string     `json:"viewerUrl,omitempty"`
-	CreatedAt      time.Time  `json:"createdAt"`
-	UpdatedAt      time.Time  `json:"updatedAt"`
+	StockNonnegativeEnabled bool       `json:"stockNonnegativeEnabled"`
+	ID                      uuid.UUID  `json:"id"`
+	Slug                    string     `json:"slug"`
+	Name                    string     `json:"name"`
+	Timezone                string     `json:"timezone"`
+	Status                  Status     `json:"status"`
+	AccessEndsAt            time.Time  `json:"accessEndsAt"`
+	Version                 int        `json:"version"`
+	SMLReadiness            string     `json:"smlReadiness"`
+	NextScheduleAt          *time.Time `json:"nextScheduleAt"`
+	ViewerURL               string     `json:"viewerUrl,omitempty"`
+	CreatedAt               time.Time  `json:"createdAt"`
+	UpdatedAt               time.Time  `json:"updatedAt"`
 }
 
 type Page struct {

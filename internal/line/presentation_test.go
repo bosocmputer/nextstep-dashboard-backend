@@ -10,11 +10,14 @@ import (
 
 func TestBuildFlexReportPresentationCompactsTrustedZeroDataForEveryReport(t *testing.T) {
 	wantText := map[report.Key]string{
+		report.SalesBillDiscount:       "ไม่มีบิลที่ให้ส่วนลดท้ายบิล",
+		report.SalesItemLoss:           "ไม่พบรายการขายต่ำกว่าทุน",
 		report.SalesGoodsServices:      "ไม่มีรายการขายในช่วงนี้",
 		report.PurchaseGoodsPayables:   "ไม่มีรายการซื้อในช่วงนี้",
 		report.GrossProfitByProduct:    "ไม่มีรายการขายสำหรับคำนวณกำไร",
 		report.GrossProfitByARCustomer: "ไม่มีรายการขายสำหรับคำนวณกำไร",
 		report.StockBalance:            "ไม่พบสินค้าคงเหลือ",
+		report.StockBalanceNonnegative: "ไม่พบสินค้าคงเหลือ",
 		report.StockReorder:            "ไม่มีสินค้าต่ำกว่าจุดสั่งซื้อ",
 		report.ARCustomerMovement:      "ไม่มีความเคลื่อนไหวลูกหนี้",
 		report.ARDebtReceipt:           "ไม่มีรายการรับชำระหนี้",

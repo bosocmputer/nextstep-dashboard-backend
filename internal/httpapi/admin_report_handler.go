@@ -3,13 +3,9 @@ package httpapi
 import (
 	"net/http"
 
+	"github.com/bosocmputer/nextstep-dashboard-backend/internal/line"
 	"github.com/bosocmputer/nextstep-dashboard-backend/internal/report"
 	"github.com/go-chi/chi/v5"
-)
-
-const (
-	maximumScheduleReports  = 10
-	maximumFlexPayloadBytes = 30 * 1024
 )
 
 type adminReportDefinition struct {
@@ -39,7 +35,7 @@ func registerAdminReportRoutes(router chi.Router, adminAuth AdminAuthenticator) 
 		response.Header().Set("Cache-Control", "no-store")
 		writeJSON(response, http.StatusOK, map[string]any{
 			"data":   items,
-			"limits": map[string]int{"maxScheduleReports": maximumScheduleReports, "maxFlexPayloadBytes": maximumFlexPayloadBytes},
+			"limits": map[string]int{"maxScheduleReports": report.MaxReportsPerLINECard, "maxFlexPayloadBytes": line.MaxFlexPayloadBytes},
 		})
 	})
 }

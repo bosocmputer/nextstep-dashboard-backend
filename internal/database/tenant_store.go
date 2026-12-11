@@ -178,7 +178,7 @@ func (store *TenantStore) List(ctx context.Context, filter tenant.ListFilter, no
 		       t.access_ends_at, t.version,
 		       coalesce(s.readiness_status, 'UNCONFIGURED') as sml_readiness,
 		       (select min(ns.next_run_at) from notification_schedules ns where ns.tenant_id = t.id and ns.status = 'ACTIVE'),
-		       t.created_at, t.updated_at
+		       t.created_at, t.updated_at, t.stock_nonnegative_enabled
 		from tenants t
 		left join tenant_sml_connections s on s.tenant_id = t.id
 		where t.archived_at is null
@@ -221,7 +221,7 @@ func (store *TenantStore) Get(ctx context.Context, id uuid.UUID, now time.Time) 
 		       t.access_ends_at, t.version,
 		       coalesce(s.readiness_status, 'UNCONFIGURED'),
 		       (select min(ns.next_run_at) from notification_schedules ns where ns.tenant_id = t.id and ns.status = 'ACTIVE'),
-		       t.created_at, t.updated_at
+		       t.created_at, t.updated_at, t.stock_nonnegative_enabled
 		from tenants t
 		left join tenant_sml_connections s on s.tenant_id = t.id
 		where t.id = $1 and t.archived_at is null`, id, now)
@@ -241,12 +241,17 @@ func (store *TenantStore) Update(ctx context.Context, actorHash []byte, requestI
 		return tenant.Tenant{}, fmt.Errorf("begin update tenant: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if patch.StockNonnegativeEnabled != nil {
+		if err := lockTenantRecipientScheduleMutation(ctx, tx, id); err != nil {
+			return tenant.Tenant{}, err
+		}
+	}
 	var before tenant.Tenant
 	err = tx.QueryRow(ctx, `
-		select id, slug, name, timezone, status, access_ends_at, version, created_at, updated_at
+		select id, slug, name, timezone, status, access_ends_at, version, created_at, updated_at, stock_nonnegative_enabled
 		from tenants where id = $1 and archived_at is null for update`, id).Scan(
 		&before.ID, &before.Slug, &before.Name, &before.Timezone, &before.Status,
-		&before.AccessEndsAt, &before.Version, &before.CreatedAt, &before.UpdatedAt,
+		&before.AccessEndsAt, &before.Version, &before.CreatedAt, &before.UpdatedAt, &before.StockNonnegativeEnabled,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return tenant.Tenant{}, tenant.ErrNotFound
@@ -270,17 +275,26 @@ func (store *TenantStore) Update(ctx context.Context, actorHash []byte, requestI
 	if patch.AccessEndsAt != nil {
 		accessEndsAt = *patch.AccessEndsAt
 	}
+	stockEnabled := before.StockNonnegativeEnabled
+	if patch.StockNonnegativeEnabled != nil {
+		stockEnabled = *patch.StockNonnegativeEnabled
+	}
+	if before.StockNonnegativeEnabled && !stockEnabled {
+		if err := checkStockReportUnused(ctx, tx, id); err != nil {
+			return tenant.Tenant{}, err
+		}
+	}
 	var updated tenant.Tenant
 	updated.SMLReadiness = "UNCONFIGURED"
 	err = tx.QueryRow(ctx, `
 		update tenants
-		set name = $2, timezone = $3, status = $4, access_ends_at = $5, version = version + 1, updated_at = $6
+		set name = $2, timezone = $3, status = $4, access_ends_at = $5, version = version + 1, updated_at = $6, stock_nonnegative_enabled = $7
 		where id = $1
 		returning id, slug, name, timezone,
 		          case when access_ends_at <= $6 then 'EXPIRED' else status end,
-		          access_ends_at, version, created_at, updated_at`,
-		id, name, timezone, status, accessEndsAt, now,
-	).Scan(&updated.ID, &updated.Slug, &updated.Name, &updated.Timezone, &updated.Status, &updated.AccessEndsAt, &updated.Version, &updated.CreatedAt, &updated.UpdatedAt)
+		          access_ends_at, version, created_at, updated_at, stock_nonnegative_enabled`,
+		id, name, timezone, status, accessEndsAt, now, stockEnabled,
+	).Scan(&updated.ID, &updated.Slug, &updated.Name, &updated.Timezone, &updated.Status, &updated.AccessEndsAt, &updated.Version, &updated.CreatedAt, &updated.UpdatedAt, &updated.StockNonnegativeEnabled)
 	if err != nil {
 		return tenant.Tenant{}, fmt.Errorf("update tenant: %w", err)
 	}
@@ -391,7 +405,7 @@ func scanTenant(row rowScanner) (tenant.Tenant, error) {
 	err := row.Scan(
 		&item.ID, &item.Slug, &item.Name, &item.Timezone, &item.Status,
 		&item.AccessEndsAt, &item.Version, &item.SMLReadiness, &item.NextScheduleAt,
-		&item.CreatedAt, &item.UpdatedAt,
+		&item.CreatedAt, &item.UpdatedAt, &item.StockNonnegativeEnabled,
 	)
 	return item, err
 }

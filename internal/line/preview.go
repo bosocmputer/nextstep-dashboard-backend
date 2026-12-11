@@ -22,11 +22,12 @@ type FlexPreviewValidationError struct {
 func (err *FlexPreviewValidationError) Error() string { return err.Field + ": " + err.Code }
 
 type FlexPreviewInput struct {
-	PeriodPreset report.Preset `json:"periodPreset"`
-	ReportKeys   []report.Key  `json:"reportKeys"`
-	DaysOfWeek   []int         `json:"daysOfWeek,omitempty"`
-	LocalTime    string        `json:"localTime,omitempty"`
-	Timezone     string        `json:"timezone,omitempty"`
+	PeriodPreset      report.Preset `json:"periodPreset"`
+	BusinessDayCutoff string        `json:"businessDayCutoff,omitempty"`
+	ReportKeys        []report.Key  `json:"reportKeys"`
+	DaysOfWeek        []int         `json:"daysOfWeek,omitempty"`
+	LocalTime         string        `json:"localTime,omitempty"`
+	Timezone          string        `json:"timezone,omitempty"`
 }
 
 type FlexPreviewMetric struct {
@@ -108,7 +109,7 @@ func (service *FlexPreviewService) Preview(ctx context.Context, tenantID uuid.UU
 		}
 		exampleScheduledFor = exampleScheduledFor.In(location)
 	}
-	period, err := report.ResolvePeriod(validated.PeriodPreset, location, exampleScheduledFor, nil, nil)
+	period, err := schedule.ResolveScheduledPeriod(validated.PeriodPreset, validated.BusinessDayCutoff, location, exampleScheduledFor)
 	if err != nil {
 		return FlexPreview{}, err
 	}
@@ -124,7 +125,7 @@ func (service *FlexPreviewService) Preview(ctx context.Context, tenantID uuid.UU
 	var firstPeriodMode report.ParameterKind
 	for _, key := range validated.ReportKeys {
 		definition, _ := report.DefinitionFor(key)
-		effectivePeriod, resolveErr := service.periodPolicy.Resolve(tenantID, validated.PeriodPreset, definition.ParameterKind, location, exampleScheduledFor)
+		effectivePeriod, resolveErr := service.periodPolicy.Resolve(tenantID, validated.PeriodPreset, definition.ParameterKind, location, exampleScheduledFor, validated.BusinessDayCutoff)
 		if resolveErr != nil {
 			return FlexPreview{}, resolveErr
 		}
@@ -208,6 +209,8 @@ func previewMetricMetadata(reportKey report.Key, key string) (string, report.Met
 		label string
 		unit  report.MetricUnit
 	}{
+		"bill_discount_amount":  {"ส่วนลดท้ายบิลรวม", report.UnitTHB},
+		"loss_amount":           {"ขาดทุนรวม", report.UnitTHB},
 		"total_amount":          {"ยอดรวม", report.UnitTHB},
 		"document_count":        {"จำนวนเอกสาร", report.UnitCount},
 		"average_per_document":  {"ยอดเฉลี่ยต่อเอกสาร", report.UnitTHB},
@@ -259,12 +262,16 @@ func previewDashboardValue(unit report.MetricUnit, index int) string {
 }
 
 func validateFlexPreviewInput(input FlexPreviewInput) (FlexPreviewInput, error) {
-	switch input.PeriodPreset {
-	case report.Yesterday, report.TodayToNow, report.MonthToDate, report.AsOfRun:
-	default:
-		return FlexPreviewInput{}, &FlexPreviewValidationError{Field: "periodPreset", Code: "INVALID_PERIOD_PRESET"}
+	cutoff, err := schedule.ValidatePeriodChoice(input.PeriodPreset, input.BusinessDayCutoff)
+	if err != nil {
+		var validationError *schedule.ValidationError
+		if errors.As(err, &validationError) {
+			return FlexPreviewInput{}, &FlexPreviewValidationError{Field: validationError.Field, Code: validationError.Code}
+		}
+		return FlexPreviewInput{}, err
 	}
-	if len(input.ReportKeys) < 1 || len(input.ReportKeys) > 10 {
+	input.BusinessDayCutoff = cutoff
+	if len(input.ReportKeys) < 1 || len(input.ReportKeys) > report.MaxReportsPerLINECard {
 		return FlexPreviewInput{}, &FlexPreviewValidationError{Field: "reportKeys", Code: "INVALID_REPORTS"}
 	}
 	seen := make(map[report.Key]struct{}, len(input.ReportKeys))

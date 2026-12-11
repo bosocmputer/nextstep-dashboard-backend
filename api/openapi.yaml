@@ -151,6 +151,62 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/admin/tenants/{tenantId}/reports/{reportKey}/query-plan:
+    parameters:
+      - {name: tenantId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: reportKey, in: path, required: true, schema: {$ref: '#/components/schemas/ReportKey'}}
+    post:
+      operationId: inspectAdminTenantReport
+      security: [{AdminSession: []}]
+      parameters:
+        - {$ref: '#/components/parameters/AdminCSRF'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminTenantReportInput'}
+      responses:
+        '200':
+          description: Resolved report period and SQL for the current query plan
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminTenantReportPlan'}
+  /api/v1/admin/tenants/{tenantId}/reports/{reportKey}/runs:
+    parameters:
+      - {name: tenantId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: reportKey, in: path, required: true, schema: {$ref: '#/components/schemas/ReportKey'}}
+    post:
+      operationId: createAdminTenantReportRun
+      security: [{AdminSession: []}]
+      parameters:
+        - {$ref: '#/components/parameters/AdminCSRF'}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 8, maxLength: 200}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminTenantReportInput'}
+      responses:
+        '202':
+          description: Report queued without LINE delivery
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+  /api/v1/admin/tenants/{tenantId}/reports/{reportKey}/runs/{runId}:
+    parameters:
+      - {name: tenantId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: reportKey, in: path, required: true, schema: {$ref: '#/components/schemas/ReportKey'}}
+      - {name: runId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getAdminTenantReportRun
+      security: [{AdminSession: []}]
+      responses:
+        '200':
+          description: Progress and up to 10 detail rows for an Admin-initiated run
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminTenantReportResult'}
+
   /api/v1/admin/reports:
     get:
       tags: [Admin configuration]
@@ -653,7 +709,7 @@ paths:
         - {name: tenantId, in: query, schema: {type: string, format: uuid}}
         - {name: status, in: query, schema: {$ref: '#/components/schemas/ReportRunStatus'}}
         - {name: reportKey, in: query, schema: {$ref: '#/components/schemas/ReportKey'}}
-        - {name: source, in: query, schema: {type: string, enum: [DASHBOARD, SCHEDULE, BACKGROUND]}}
+        - {name: source, in: query, schema: {type: string, enum: [DASHBOARD, SCHEDULE, BACKGROUND, ADMIN]}}
         - {name: dateFrom, in: query, description: Start date in Asia/Bangkok., schema: {type: string, format: date}}
         - {name: dateTo, in: query, description: Inclusive end date in Asia/Bangkok., schema: {type: string, format: date}}
       responses:
@@ -1291,6 +1347,7 @@ components:
     TenantID: {name: tenantId, in: path, required: true, schema: {type: string, format: uuid}}
     RecipientID: {name: recipientId, in: path, required: true, schema: {type: string, format: uuid}}
     ScheduleID: {name: scheduleId, in: path, required: true, schema: {type: string, format: uuid}}
+    AdminCSRF: {name: X-CSRF-Token, in: header, required: true, schema: {type: string}}
     RunID: {name: runId, in: path, required: true, schema: {type: string, format: uuid}}
     ReportKey: {name: reportKey, in: path, required: true, schema: {$ref: '#/components/schemas/ReportKey'}}
     Cursor: {name: cursor, in: query, schema: {type: string, maxLength: 512}}
@@ -1420,8 +1477,8 @@ components:
           properties:
             tenantId: {type: string, format: uuid}
             statuses: {type: array, uniqueItems: true, maxItems: 7, items: {$ref: '#/components/schemas/ReportRunStatus'}}
-            reportKeys: {type: array, uniqueItems: true, maxItems: 10, items: {$ref: '#/components/schemas/ReportKey'}}
-            sources: {type: array, uniqueItems: true, maxItems: 3, items: {type: string, enum: [DASHBOARD, SCHEDULE, BACKGROUND]}}
+            reportKeys: {type: array, uniqueItems: true, maxItems: 13, items: {$ref: '#/components/schemas/ReportKey'}}
+            sources: {type: array, uniqueItems: true, maxItems: 4, items: {type: string, enum: [DASHBOARD, SCHEDULE, BACKGROUND, ADMIN]}}
             dateFrom: {type: string, format: date}
             dateTo: {type: string, format: date}
     ReportRunsTableQueryResult:
@@ -1445,7 +1502,7 @@ components:
             tenantId: {type: string, format: uuid}
             recipientId: {type: string, format: uuid}
             statuses: {type: array, uniqueItems: true, maxItems: 6, items: {type: string, enum: [PENDING, SENDING, ACCEPTED, RETRY_WAIT, UNCERTAIN, FAILED_PERMANENT]}}
-            reportKeys: {type: array, uniqueItems: true, maxItems: 10, items: {$ref: '#/components/schemas/ReportKey'}}
+            reportKeys: {type: array, uniqueItems: true, maxItems: 13, items: {$ref: '#/components/schemas/ReportKey'}}
             dateFrom: {type: string, format: date}
             dateTo: {type: string, format: date}
     DeliveriesTableQueryResult:
@@ -1513,7 +1570,7 @@ components:
           additionalProperties: false
           properties:
             tenantId: {type: string, format: uuid}
-            reportKeys: {type: array, uniqueItems: true, maxItems: 10, items: {$ref: '#/components/schemas/ReportKey'}}
+            reportKeys: {type: array, uniqueItems: true, maxItems: 13, items: {$ref: '#/components/schemas/ReportKey'}}
             sourceKinds: {type: array, uniqueItems: true, maxItems: 8, items: {type: string, enum: [NOTIFICATION, DELIVERY, REPORT, WORKER, SML_CIRCUIT, HOST, BACKUP, DATABASE]}}
             safeErrorCodes: {type: array, uniqueItems: true, maxItems: 8, items: {type: string, pattern: '^[A-Z][A-Z0-9_]*$', maxLength: 100}}
             dateFrom: {type: string, format: date}
@@ -1560,6 +1617,7 @@ components:
         version: {type: integer, minimum: 1}
         smlReadiness: {type: string, enum: [UNCONFIGURED, UNTESTED, READY, FAILED]}
         nextScheduleAt: {type: string, format: date-time, nullable: true}
+        stockNonnegativeEnabled: {type: boolean, description: Tenant activation state for the non-negative stock report. Defaults to false and is set by the first explicit recipient grant.}
         viewerUrl: {type: string, format: uri, readOnly: true, description: Canonical Dashboard link generated from configured PUBLIC_BASE_URL; opening it never grants access.}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
@@ -1577,6 +1635,7 @@ components:
       additionalProperties: false
       required: [version]
       properties:
+        stockNonnegativeEnabled: {type: boolean, description: Legacy activation override for the non-negative stock report. Disabling requires removing recipient grants and LINE schedule selections.}
         name: {type: string, minLength: 1, maxLength: 160}
         timezone: {type: string, enum: [Asia/Bangkok]}
         status: {$ref: '#/components/schemas/TenantStatus'}
@@ -1725,7 +1784,7 @@ components:
       additionalProperties: false
       required: [reportKeys, selectedRecipientIds, page, pageSize]
       properties:
-        reportKeys: {type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
+        reportKeys: {type: array, minItems: 1, maxItems: 13, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
         selectedRecipientIds: {type: array, maxItems: 500, uniqueItems: true, items: {type: string, format: uuid}}
         search: {type: string, maxLength: 160}
         globalSearch: {type: string, minLength: 2, maxLength: 160}
@@ -1753,9 +1812,40 @@ components:
         total: {type: integer, minimum: 0}
         totalPages: {type: integer, minimum: 0, maximum: 20}
         hasMore: {type: boolean}
+    AdminTenantReportInput:
+      type: object
+      additionalProperties: false
+      required: [projection]
+      properties:
+        projection: {type: string, enum: [SUMMARY, DETAIL]}
+        dateFrom: {type: string, format: date}
+        dateTo: {type: string, format: date}
+    AdminTenantReportPlan:
+      type: object
+      required: [period, steps]
+      properties:
+        period: {$ref: '#/components/schemas/ReportPeriod'}
+        steps:
+          type: array
+          items:
+            type: object
+            required: [name, sql]
+            properties:
+              name: {type: string}
+              sql: {type: string}
+    AdminTenantReportResult:
+      type: object
+      required: [run]
+      properties:
+        run: {$ref: '#/components/schemas/ReportRun'}
+        rows:
+          type: array
+          maxItems: 10
+          items: {type: object, additionalProperties: {type: string}}
+
     ReportKey:
       type: string
-      enum: [sales_goods_services, purchase_goods_payables, gross_profit_by_product, gross_profit_by_ar_customer, stock_balance, stock_reorder, ar_customer_movement, ar_debt_receipt, cash_bank_receipts, cash_bank_payments]
+      enum: [sales_goods_services, sales_bill_discount, sales_item_loss, purchase_goods_payables, gross_profit_by_product, gross_profit_by_ar_customer, stock_balance, stock_balance_nonnegative, stock_reorder, ar_customer_movement, ar_debt_receipt, cash_bank_receipts, cash_bank_payments]
     ReportDefinition:
       type: object
       required: [reportKey, version, label, category, isSensitive]
@@ -1788,7 +1878,7 @@ components:
           properties:
             maxScheduleReports: {type: integer, minimum: 1}
             maxFlexPayloadBytes: {type: integer, minimum: 1}
-    PeriodPreset: {type: string, enum: [YESTERDAY, TODAY_TO_NOW, MONTH_TO_DATE, AS_OF_RUN]}
+    PeriodPreset: {type: string, enum: [YESTERDAY, TODAY_TO_NOW, MONTH_TO_DATE, AS_OF_RUN, BUSINESS_DAY]}
     ScheduleStatus: {type: string, enum: [DRAFT, ACTIVE, PAUSED, EXPIRED, ARCHIVED]}
     ScheduleInput:
       type: object
@@ -1800,7 +1890,8 @@ components:
         localTime: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
         timezone: {type: string, enum: [Asia/Bangkok]}
         periodPreset: {$ref: '#/components/schemas/PeriodPreset'}
-        reportKeys: {type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
+        businessDayCutoff: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: Thai local cutoff required for the business day preset.}
+        reportKeys: {type: array, minItems: 1, maxItems: 13, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
         recipientIds: {type: array, minItems: 1, maxItems: 500, uniqueItems: true, items: {type: string, format: uuid}}
     SchedulePatch:
       type: object
@@ -1812,7 +1903,8 @@ components:
         localTime: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
         timezone: {type: string, enum: [Asia/Bangkok]}
         periodPreset: {$ref: '#/components/schemas/PeriodPreset'}
-        reportKeys: {type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
+        businessDayCutoff: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: Thai local cutoff required for the business day preset.}
+        reportKeys: {type: array, minItems: 1, maxItems: 13, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
         recipientIds: {type: array, minItems: 1, maxItems: 500, uniqueItems: true, items: {type: string, format: uuid}}
         version: {type: integer, minimum: 1}
     Schedule:
@@ -1842,7 +1934,8 @@ components:
       required: [periodPreset, reportKeys]
       properties:
         periodPreset: {$ref: '#/components/schemas/PeriodPreset'}
-        reportKeys: {type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
+        businessDayCutoff: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: Thai local cutoff required for the business day preset.}
+        reportKeys: {type: array, minItems: 1, maxItems: 13, uniqueItems: true, items: {$ref: '#/components/schemas/ReportKey'}}
         daysOfWeek: {type: array, minItems: 1, maxItems: 7, uniqueItems: true, items: {type: integer, minimum: 0, maximum: 6}}
         localTime: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
         timezone: {type: string, enum: [Asia/Bangkok]}
@@ -1904,7 +1997,7 @@ components:
         contextNote: {type: string, description: Optional executive context explaining an expected presentation limitation such as unavailable equal-time comparison.}
         generatedAt: {type: string, format: date-time}
         actionUrl: {type: string, format: uri}
-        reports: {type: array, minItems: 1, maxItems: 10, items: {$ref: '#/components/schemas/FlexPreviewReport'}}
+        reports: {type: array, minItems: 1, maxItems: 13, items: {$ref: '#/components/schemas/FlexPreviewReport'}}
         payloadBytes: {type: integer, minimum: 1, maximum: 30719}
         exampleScheduledFor: {type: string, format: date-time}
         mixedPeriods: {type: boolean}
@@ -1920,7 +2013,7 @@ components:
         scheduledFor: {type: string, format: date-time}
         status: {type: string, enum: [COLLECTING, FAILED]}
         safeErrorCode: {type: string}
-        reportRunIds: {type: array, minItems: 1, maxItems: 10, items: {type: string, format: uuid}}
+        reportRunIds: {type: array, minItems: 1, maxItems: 13, items: {type: string, format: uuid}}
     ReportRunStatus: {type: string, enum: [QUEUED, CLAIMED, RUNNING, SUCCEEDED, FAILED, CANCELLED, EXPIRED]}
     FailurePresentation:
       type: object
@@ -2049,7 +2142,7 @@ components:
         tenantName: {type: string, description: Present on Admin report history responses.}
         reportKey: {$ref: '#/components/schemas/ReportKey'}
         status: {$ref: '#/components/schemas/ReportRunStatus'}
-        source: {type: string, enum: [DASHBOARD, SCHEDULE, BACKGROUND]}
+        source: {type: string, enum: [DASHBOARD, SCHEDULE, BACKGROUND, ADMIN]}
         runtimeStatus: {type: string, enum: [ACTIVE, STALLED], description: Operational lease health for Admin monitoring.}
         retryAvailableAt: {type: string, format: date-time, nullable: true}
         waitReason: {type: string, enum: [TENANT_BUSY, HOST_BUSY, TENANT_COOLDOWN, HOST_COOLDOWN, SCHEDULE_RESERVED]}
@@ -2057,6 +2150,8 @@ components:
         periodPreset: {type: string}
         dateFrom: {type: string, format: date, nullable: true}
         dateTo: {type: string, format: date, nullable: true}
+        windowStart: {type: string, format: date-time}
+        windowEnd: {type: string, format: date-time}
         rowCount: {type: integer, minimum: 0}
         isTruncated: {type: boolean}
         summary: {type: object, additionalProperties: true}
@@ -2154,9 +2249,11 @@ components:
       additionalProperties: false
       required: [preset, dateFrom, dateTo]
       properties:
-        preset: {type: string, enum: [YESTERDAY, TODAY_TO_NOW, MONTH_TO_DATE, AS_OF_RUN, CUSTOM]}
+        preset: {type: string, enum: [YESTERDAY, TODAY_TO_NOW, MONTH_TO_DATE, AS_OF_RUN, CUSTOM, BUSINESS_DAY]}
         dateFrom: {type: string, format: date}
         dateTo: {type: string, format: date}
+        windowStart: {type: string, format: date-time, description: Inclusive start of the business day in Thai local time.}
+        windowEnd: {type: string, format: date-time, description: Exclusive cutoff of the business day in Thai local time.}
     MetricUnit:
       type: string
       enum: [THB, COUNT, PERCENT, QUANTITY, RATIO]
@@ -2282,7 +2379,7 @@ components:
         publishedAt: {type: string, format: date-time, nullable: true}
         items:
           type: array
-          maxItems: 10
+          maxItems: 13
           items: {$ref: '#/components/schemas/DashboardSnapshot'}
     DashboardRefreshRun:
       type: object
@@ -2310,12 +2407,12 @@ components:
         tenantId: {type: string, format: uuid}
         generationId: {type: string, format: uuid, nullable: true}
         status: {type: string, enum: [QUEUED, RUNNING, PARTIAL, SUCCEEDED, FAILED]}
-        total: {type: integer, minimum: 1, maximum: 10}
-        completed: {type: integer, minimum: 0, maximum: 10}
-        failed: {type: integer, minimum: 0, maximum: 10}
+        total: {type: integer, minimum: 1, maximum: 13}
+        completed: {type: integer, minimum: 0, maximum: 13}
+        failed: {type: integer, minimum: 0, maximum: 13}
         runs:
           type: array
-          maxItems: 10
+          maxItems: 13
           items: {$ref: '#/components/schemas/DashboardRefreshRun'}
         createdAt: {type: string, format: date-time}
         finishedAt: {type: string, format: date-time, nullable: true}
@@ -2330,7 +2427,7 @@ components:
         reportKeys:
           type: array
           minItems: 1
-          maxItems: 10
+          maxItems: 13
           uniqueItems: true
           items: {$ref: '#/components/schemas/ReportKey'}
     DashboardRefreshFailure:
@@ -2357,11 +2454,11 @@ components:
         status: {type: string, enum: [PARTIAL, SUCCEEDED, FAILED]}
         items:
           type: array
-          maxItems: 10
+          maxItems: 13
           items: {$ref: '#/components/schemas/DashboardSnapshot'}
         failures:
           type: array
-          maxItems: 10
+          maxItems: 13
           items: {$ref: '#/components/schemas/DashboardRefreshFailure'}
     RevalidationDisposition:
       type: string
@@ -2383,7 +2480,7 @@ components:
       properties:
         disposition: {$ref: '#/components/schemas/RevalidationDisposition'}
         overview: {$ref: '#/components/schemas/ExecutiveOverview'}
-        runs: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/ReportRun'}}
+        runs: {type: array, maxItems: 13, items: {$ref: '#/components/schemas/ReportRun'}}
         retryAfter: {type: integer, minimum: 0}
         legacyFallback: {type: boolean, default: false}
     LineSessionInput:
@@ -2429,7 +2526,7 @@ components:
       properties:
         reportKey: {$ref: '#/components/schemas/ReportKey'}
         label: {type: string}
-        position: {type: integer, minimum: 1, maximum: 10}
+        position: {type: integer, minimum: 1, maximum: 13}
         reportRunId: {type: string, format: uuid}
         snapshotStatus: {$ref: '#/components/schemas/DeliverySnapshotStatus'}
         summary: {$ref: '#/components/schemas/DashboardSnapshot'}
@@ -2444,7 +2541,7 @@ components:
         materializationVersion: {type: integer, minimum: 1}
         orderStatus: {type: string, enum: [EXACT, LEGACY]}
         dataStatus: {type: string, enum: [AVAILABLE, PARTIAL_EXPIRED, EXPIRED]}
-        reports: {type: array, minItems: 1, maxItems: 10, items: {$ref: '#/components/schemas/DeliveryContextReport'}}
+        reports: {type: array, minItems: 1, maxItems: 13, items: {$ref: '#/components/schemas/DeliveryContextReport'}}
     DeliveryReportContext:
       type: object
       additionalProperties: false
@@ -2463,8 +2560,8 @@ components:
         tenantId: {type: string, format: uuid}
         tenantName: {type: string}
         recipientDisplayName: {type: string, description: Decrypted recipient label for authenticated Admin display only.}
-        reportKeys: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/ReportKey'}, description: Immutable report set materialized for this delivery occurrence.}
-        reportCount: {type: integer, minimum: 0, maximum: 10}
+        reportKeys: {type: array, maxItems: 13, items: {$ref: '#/components/schemas/ReportKey'}, description: Immutable report set materialized for this delivery occurrence.}
+        reportCount: {type: integer, minimum: 0, maximum: 13}
         status: {type: string, enum: [PENDING, SENDING, ACCEPTED, RETRY_WAIT, UNCERTAIN, FAILED_PERMANENT]}
         attempt: {type: integer, minimum: 0}
         safeErrorCode: {type: string, nullable: true}

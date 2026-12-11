@@ -56,7 +56,7 @@ func NewMessagingClient(accessToken, endpoint string, timeout time.Duration) *Me
 }
 
 func (client *MessagingClient) Push(ctx context.Context, lineUserID string, retryKey uuid.UUID, message json.RawMessage) PushResult {
-	if len(client.accessToken) < 32 || len(lineUserID) < 2 || len(lineUserID) > 128 || retryKey == uuid.Nil || len(message) == 0 || len(message) > maximumFlexPayloadBytes || !json.Valid(message) {
+	if len(client.accessToken) < 32 || len(lineUserID) < 2 || len(lineUserID) > 128 || retryKey == uuid.Nil || len(message) == 0 || len(message) > MaxFlexPayloadBytes || !json.Valid(message) {
 		return PushResult{Outcome: PushPermanent, SafeCode: "LINE_PUSH_INPUT_INVALID"}
 	}
 	body, err := json.Marshal(struct {

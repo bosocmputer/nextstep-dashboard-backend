@@ -171,3 +171,29 @@ func TestFlexPreviewPreservesTenantNotFound(t *testing.T) {
 		t.Fatalf("Preview() error = %v", err)
 	}
 }
+
+func TestFlexPreviewBusinessDayExplainsCutoffAndSnapshotDate(t *testing.T) {
+	tenantID := uuid.New()
+	baseURL, _ := url.Parse("https://dashboard.nextstep-soft.com")
+	service := NewFlexPreviewService(previewTenantReader{item: tenant.Tenant{
+		ID: tenantID, Name: "ร้านตัวอย่าง", Timezone: "Asia/Bangkok",
+	}}, baseURL, func() time.Time { return time.Date(2026, 11, 27, 18, 0, 0, 0, time.UTC) })
+	preview, err := service.Preview(context.Background(), tenantID, FlexPreviewInput{
+		PeriodPreset: report.BusinessDay, BusinessDayCutoff: "02:00", ReportKeys: []report.Key{report.SalesGoodsServices, report.StockBalance},
+		DaysOfWeek: []int{6}, LocalTime: "02:15", Timezone: "Asia/Bangkok",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !preview.MixedPeriods || preview.ExampleScheduledFor.Format(time.RFC3339) != "2026-11-27T19:15:00Z" {
+		t.Fatalf("unexpected occurrence %v, mixed=%v", preview.ExampleScheduledFor, preview.MixedPeriods)
+	}
+	for _, required := range []string{"27 พ.ย.", "28 พ.ย.", "ถึงก่อน", "02:00"} {
+		if !strings.Contains(preview.Reports[0].PeriodLabel, required) || !strings.Contains(string(preview.Message), required) {
+			t.Errorf("business interval label missing %q", required)
+		}
+	}
+	if strings.Contains(preview.Reports[1].PeriodLabel, "02:00") {
+		t.Fatalf("snapshot label uses business cutoff: %s", preview.Reports[1].PeriodLabel)
+	}
+}

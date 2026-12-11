@@ -26,6 +26,8 @@ var reportRowFilterColumns = map[report.Key]map[string]rowColumnKind{
 		[]string{"cust_name", "item_name", "unit_code", "discount"},
 		[]string{"doc_no", "cust_code", "item_code", "branch_code", "wh_code", "shelf_code"},
 		[]string{"doc_date"}, []string{"qty", "sum_amount", "total_amount", "price"}),
+	report.SalesBillDiscount: rowColumns([]string{"cust_name", "discount_word"}, []string{"doc_no", "cust_code", "branch_code"}, []string{"doc_date"}, []string{"bill_discount_amount", "bill_total_amount"}),
+	report.SalesItemLoss:     rowColumns([]string{"cust_name", "item_name"}, []string{"doc_no", "cust_code", "branch_code", "item_code"}, []string{"doc_date"}, []string{"qty", "sales_amount_ex_vat", "cost_amount", "loss_amount"}),
 	report.PurchaseGoodsPayables: rowColumns(
 		[]string{"cust_name", "item_name", "unit_code", "discount"},
 		[]string{"doc_no", "cust_code", "item_code", "branch_code", "wh_code", "shelf_code"},
@@ -33,6 +35,7 @@ var reportRowFilterColumns = map[report.Key]map[string]rowColumnKind{
 	report.GrossProfitByProduct:    rowColumns([]string{"name_1", "unit_name"}, []string{"code"}, nil, []string{"qty_sale", "amount_sale", "cost_sale", "qty_sale_return", "amount_sale_return", "cost_sale_return"}),
 	report.GrossProfitByARCustomer: rowColumns([]string{"ar_detail"}, []string{"ar_code"}, nil, []string{"qty_sale", "amount_sale", "cost_sale", "qty_sale_return", "amount_sale_return", "cost_sale_return"}),
 	report.StockBalance:            rowColumns([]string{"ic_name", "ic_unit_code"}, []string{"ic_code"}, nil, []string{"balance_qty", "balance_amount", "average_cost_end", "average_cost", "qty_in", "amount_in", "qty_out", "amount_out", "average_cost_in", "average_cost_out"}),
+	report.StockBalanceNonnegative: rowColumns([]string{"ic_name", "ic_unit_code"}, []string{"ic_code"}, nil, []string{"balance_qty", "balance_amount", "average_cost_end", "average_cost", "qty_in", "amount_in", "qty_out", "amount_out", "average_cost_in", "average_cost_out"}),
 	report.StockReorder:            rowColumns([]string{"ic_name", "ic_unit_code"}, []string{"ic_code"}, nil, []string{"balance_qty", "purchase_point", "purchase_balance_qty"}),
 	report.ARCustomerMovement:      rowColumns([]string{"cust_name"}, []string{"doc_no", "cust_code", "tax_doc_no", "doc_ref"}, []string{"doc_date"}, []string{"amount", "credit_day"}),
 	report.ARDebtReceipt:           rowColumns([]string{"cust_name"}, []string{"doc_no", "cust_code"}, []string{"doc_date", "billing_date"}, []string{"total_net_value", "cash_amount", "transfer_amount"}),
@@ -42,10 +45,13 @@ var reportRowFilterColumns = map[report.Key]map[string]rowColumnKind{
 
 var reportRowGlobalSearchColumns = map[report.Key][]string{
 	report.SalesGoodsServices:      {"doc_no", "cust_code", "cust_name", "item_code", "item_name"},
+	report.SalesBillDiscount:       {"doc_no", "cust_code", "cust_name", "branch_code"},
+	report.SalesItemLoss:           {"doc_no", "cust_code", "cust_name", "item_code", "item_name"},
 	report.PurchaseGoodsPayables:   {"doc_no", "cust_code", "cust_name", "item_code", "item_name"},
 	report.GrossProfitByProduct:    {"code", "name_1", "unit_name"},
 	report.GrossProfitByARCustomer: {"ar_code", "ar_detail"},
 	report.StockBalance:            {"ic_code", "ic_name", "ic_unit_code"},
+	report.StockBalanceNonnegative: {"ic_code", "ic_name", "ic_unit_code"},
 	report.StockReorder:            {"ic_code", "ic_name", "ic_unit_code"},
 	report.ARCustomerMovement:      {"doc_no", "cust_code", "cust_name", "tax_doc_no", "doc_ref"},
 	report.ARDebtReceipt:           {"doc_no", "cust_code", "cust_name"},

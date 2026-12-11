@@ -159,7 +159,7 @@ func (store *ReportStore) GetExactSnapshotsForPeriods(ctx context.Context, tenan
 		    and r.query_plan_fingerprint = requested.query_plan_fingerprint
 		  join report_definitions d on d.report_key = r.report_key and d.version = r.report_definition_version
 		  join tenant_sml_connections c on c.tenant_id = r.tenant_id and c.version = r.data_source_version
-		  where r.status = 'SUCCEEDED' and r.dashboard_json <> '{}'::jsonb
+		  where r.status = 'SUCCEEDED' and r.source <> 'ADMIN' and r.dashboard_json <> '{}'::jsonb
 		  order by requested.ordinal, r.finished_at desc nulls last, r.id desc
 		)
 		select report_key, id, dashboard_json, period_from, period_to, source_started_at, source_finished_at,
@@ -226,7 +226,7 @@ func (store *ReportStore) getExactSnapshotWithPolicy(ctx context.Context, tenant
 		where r.tenant_id = $1 and r.report_key = $2
 		  and r.period_from = $3::date and r.period_to = $4::date
 		  and r.query_plan_fingerprint = $5
-		  and r.status = 'SUCCEEDED' and r.dashboard_json <> '{}'::jsonb
+		  and r.status = 'SUCCEEDED' and r.source <> 'ADMIN' and r.dashboard_json <> '{}'::jsonb
 		order by r.finished_at desc nulls last, r.id desc
 		limit 1`, tenantID, reportKey, period.DateFrom, period.DateTo, fingerprint).Scan(
 		&snapshot.RunID, &dashboardJSON, &snapshot.PeriodFrom, &snapshot.PeriodTo,

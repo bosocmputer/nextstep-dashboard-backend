@@ -50,13 +50,14 @@ type ReadinessError struct {
 func (err *ReadinessError) Error() string { return "schedule is not ready" }
 
 type Input struct {
-	Name         string        `json:"name"`
-	DaysOfWeek   []int         `json:"daysOfWeek"`
-	LocalTime    string        `json:"localTime"`
-	Timezone     string        `json:"timezone"`
-	PeriodPreset report.Preset `json:"periodPreset"`
-	ReportKeys   []report.Key  `json:"reportKeys"`
-	RecipientIDs []uuid.UUID   `json:"recipientIds"`
+	Name              string        `json:"name"`
+	DaysOfWeek        []int         `json:"daysOfWeek"`
+	LocalTime         string        `json:"localTime"`
+	Timezone          string        `json:"timezone"`
+	PeriodPreset      report.Preset `json:"periodPreset"`
+	BusinessDayCutoff string        `json:"businessDayCutoff,omitempty"`
+	ReportKeys        []report.Key  `json:"reportKeys"`
+	RecipientIDs      []uuid.UUID   `json:"recipientIds"`
 }
 
 type Schedule struct {
@@ -131,12 +132,12 @@ func Validate(input Input) (Input, error) {
 	if input.Timezone != "Asia/Bangkok" {
 		return Input{}, &ValidationError{Field: "timezone", Code: "INVALID_TIMEZONE"}
 	}
-	switch input.PeriodPreset {
-	case report.Yesterday, report.TodayToNow, report.MonthToDate, report.AsOfRun:
-	default:
-		return Input{}, &ValidationError{Field: "periodPreset", Code: "INVALID_PERIOD_PRESET"}
+	cutoff, err := ValidatePeriodChoice(input.PeriodPreset, input.BusinessDayCutoff)
+	if err != nil {
+		return Input{}, err
 	}
-	if len(input.ReportKeys) < 1 || len(input.ReportKeys) > 10 {
+	input.BusinessDayCutoff = cutoff
+	if len(input.ReportKeys) < 1 || len(input.ReportKeys) > report.MaxReportsPerLINECard {
 		return Input{}, &ValidationError{Field: "reportKeys", Code: "INVALID_REPORTS"}
 	}
 	seenReports := make(map[report.Key]struct{}, len(input.ReportKeys))

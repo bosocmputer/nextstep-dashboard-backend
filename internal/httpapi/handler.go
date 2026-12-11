@@ -35,6 +35,7 @@ type AdminAuthenticator interface {
 type Dependencies struct {
 	Readiness       Readiness
 	AdminAuth       AdminAuthenticator
+	AdminReports    AdminReportStore
 	Tenants         TenantAPI
 	SMLConnections  SMLAPI
 	Recipients      RecipientAPI
@@ -114,6 +115,9 @@ func NewHandler(dependencies Dependencies) http.Handler {
 		registerAdminReportRoutes(router, dependencies.AdminAuth)
 		if dependencies.Tenants != nil {
 			registerTenantRoutes(router, dependencies.AdminAuth, dependencies.Tenants)
+			if dependencies.AdminReports != nil {
+				registerAdminTenantReportRoutes(router, dependencies.AdminAuth, dependencies.Tenants, dependencies.AdminReports)
+			}
 		}
 		if dependencies.RefreshPolicies != nil {
 			registerRefreshPolicyRoutes(router, dependencies.AdminAuth, dependencies.RefreshPolicies)

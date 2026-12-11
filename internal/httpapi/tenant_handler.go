@@ -108,18 +108,19 @@ func registerTenantRoutes(router chi.Router, adminAuth AdminAuthenticator, tenan
 			return
 		}
 		var input struct {
-			Name         *string        `json:"name"`
-			Timezone     *string        `json:"timezone"`
-			Status       *tenant.Status `json:"status"`
-			AccessEndsAt *time.Time     `json:"accessEndsAt"`
-			Version      int            `json:"version"`
+			StockNonnegativeEnabled *bool          `json:"stockNonnegativeEnabled"`
+			Name                    *string        `json:"name"`
+			Timezone                *string        `json:"timezone"`
+			Status                  *tenant.Status `json:"status"`
+			AccessEndsAt            *time.Time     `json:"accessEndsAt"`
+			Version                 int            `json:"version"`
 		}
 		if err := decodeJSON(response, request, &input); err != nil {
 			writeProblem(response, request, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Tenant patch is invalid.", false)
 			return
 		}
 		updated, err := tenants.Update(request.Context(), admin.TokenHash, requestID(request), id, tenant.PatchInput{
-			Name: input.Name, Timezone: input.Timezone, Status: input.Status, AccessEndsAt: input.AccessEndsAt, Version: input.Version,
+			Name: input.Name, Timezone: input.Timezone, Status: input.Status, AccessEndsAt: input.AccessEndsAt, Version: input.Version, StockNonnegativeEnabled: input.StockNonnegativeEnabled,
 		})
 		if handleTenantError(response, request, err, "Unable to update tenant.") {
 			return

@@ -68,7 +68,7 @@ func TestMaterializeDueScheduleIsAtomicAndSingleClaim(t *testing.T) {
 	store := NewScheduleStore(pool)
 	input := schedule.Input{
 		Name: "Due Morning", DaysOfWeek: []int{int(now.In(time.FixedZone("ICT", 7*60*60)).Weekday())},
-		LocalTime: "14:59", Timezone: "Asia/Bangkok", PeriodPreset: report.Yesterday,
+		LocalTime: "14:59", Timezone: "Asia/Bangkok", PeriodPreset: report.BusinessDay, BusinessDayCutoff: "15:00",
 		ReportKeys: []report.Key{report.SalesGoodsServices, report.StockBalance}, RecipientIDs: []uuid.UUID{recipientID, secondRecipientID},
 	}
 	created, err := store.Create(ctx, []byte("admin"), "create-due", "schedule-due-001", tenantID, input, now.Add(-time.Hour))
@@ -138,9 +138,17 @@ func TestMaterializeDueScheduleIsAtomicAndSingleClaim(t *testing.T) {
 		t.Fatalf("materializationVersion=%d positions=%v", materializationVersion, linkedPositions)
 	}
 	for _, runID := range execution.ReportRunIDs {
-		var key report.Key
-		if err := pool.QueryRow(ctx, `select report_key from report_runs where id = $1`, runID).Scan(&key); err != nil {
+		run, err := NewReportStore(pool).Get(ctx, runID, now)
+		if err != nil {
 			t.Fatal(err)
+		}
+		key := run.ReportKey
+		if key == report.SalesGoodsServices && (run.Period.Preset != report.BusinessDay ||
+			run.Period.WindowStart != "2026-07-08T15:00:00+07:00" || run.Period.WindowEnd != "2026-07-09T15:00:00+07:00") {
+			t.Fatalf("business window must be based on the scheduled send, got %+v", run.Period)
+		}
+		if key == report.StockBalance && (run.Period.Preset != report.AsOfRun || run.Period.WindowStart != "") {
+			t.Fatalf("date snapshot must use the send date, got %+v", run.Period)
 		}
 		metrics := map[string]string{}
 		for index, metric := range mustDefinition(t, key).LineMetrics {
@@ -168,6 +176,9 @@ func TestMaterializeDueScheduleIsAtomicAndSingleClaim(t *testing.T) {
 	work, err := notificationStore.Claim(ctx, "notification-a", time.Minute, now.Add(6*time.Second))
 	if err != nil || len(work.Reports) != 2 || len(work.Targets) != 2 || work.Pending || work.MaterializationVersion != 2 || work.OrderStatus != "EXACT" {
 		t.Fatalf("Claim() = %+v, %v", work, err)
+	}
+	if work.Reports[0].Period.WindowEnd != "2026-07-09T15:00:00+07:00" {
+		t.Fatalf("notification work lost closed window: %+v", work.Reports[0].Period)
 	}
 	if work.Reports[0].Key != report.SalesGoodsServices || work.Reports[1].Key != report.StockBalance ||
 		work.Targets[0].ReportKeys[0] != report.SalesGoodsServices || work.Targets[0].ReportKeys[1] != report.StockBalance {

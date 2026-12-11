@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"strings"
+	"time"
 )
 
 const (
@@ -92,6 +93,10 @@ func detailQueryTemplates(key Key) []string {
 	switch key {
 	case SalesGoodsServices:
 		return []string{salesHeaderSQL, salesDetailSQL}
+	case SalesBillDiscount:
+		return []string{salesAdjustmentDetailSQL(salesBillDiscountSQL, "r.bill_discount_amount desc, r.doc_date, r.doc_no", false)}
+	case SalesItemLoss:
+		return []string{salesAdjustmentDetailSQL(salesItemLossSQL, "r.loss_amount desc, r.doc_date, r.doc_no, r.line_number", true)}
 	case PurchaseGoodsPayables:
 		return []string{purchaseHeaderSQL, purchaseDetailSQL}
 	case GrossProfitByProduct:
@@ -100,6 +105,8 @@ func detailQueryTemplates(key Key) []string {
 		return []string{grossProfitCustomerSQL}
 	case StockBalance:
 		return []string{stockBalanceSQL}
+	case StockBalanceNonnegative:
+		return []string{stockBalanceNonnegativeQuery(stockBalanceSQL)}
 	case StockReorder:
 		return []string{stockReorderSQL}
 	case ARCustomerMovement:
@@ -120,6 +127,51 @@ func BuildQueryPlan(key Key, period Period) (QueryPlan, error) {
 }
 
 func BuildQueryPlanForProjection(key Key, period Period, projection ResultKind) (QueryPlan, error) {
+	plan, err := buildQueryPlanForProjection(key, period, projection)
+	if err != nil || period.Preset != BusinessDay {
+		return plan, err
+	}
+	definition, _ := DefinitionFor(key)
+	if definition.ParameterKind != DateRange {
+		return QueryPlan{}, errors.New("business day requires a date-range report")
+	}
+	start, end, err := businessDayBounds(period)
+	if err != nil {
+		return QueryPlan{}, err
+	}
+	for index := range plan.Steps {
+		query := &plan.Steps[index].Query
+		var applied bool
+		for _, alias := range []string{"h", "a", "cb"} {
+			predicate := alias + ".doc_date between $1::date and $2::date"
+			if strings.Contains(query.SQL, predicate) {
+				// A missing time cannot be assigned to either side of the cutoff.
+				// Fail the query instead of producing a silently incomplete total.
+				stamp := "(" + alias + ".doc_date::date + coalesce(btrim(" + alias + ".doc_time::text), '')::time)"
+				query.SQL = strings.ReplaceAll(query.SQL, predicate, predicate+
+					" and "+stamp+" >= $3::timestamp and "+stamp+" < $4::timestamp")
+				applied = true
+			}
+		}
+		if !applied {
+			return QueryPlan{}, errors.New("business day timestamp predicate was not applied")
+		}
+		query.Args = append(query.Args, start.Format(time.DateTime), end.Format(time.DateTime))
+	}
+	return plan, nil
+}
+
+// Business windows must not be reused as whole-day dashboard snapshots.
+func QueryPlanFingerprintForPeriod(key Key, projection ResultKind, period Period) string {
+	base := QueryPlanFingerprint(key, projection)
+	if period.Preset != BusinessDay || base == "" {
+		return base
+	}
+	sum := sha256.Sum256([]byte(base + ":business-day-v1"))
+	return hex.EncodeToString(sum[:])
+}
+
+func buildQueryPlanForProjection(key Key, period Period, projection ResultKind) (QueryPlan, error) {
 	if period.DateFrom == "" || period.DateTo == "" {
 		return QueryPlan{}, errors.New("report query period is incomplete")
 	}
@@ -140,6 +192,8 @@ func BuildQueryPlanForProjection(key Key, period Period, projection ResultKind) 
 			{Name: "headers", Query: Query{SQL: salesHeaderSQL, Args: dateRangeArgs}},
 			{Name: "details", Query: Query{SQL: salesDetailSQL, Args: dateRangeArgs}},
 		}
+	case SalesBillDiscount, SalesItemLoss:
+		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: detailQueryTemplates(key)[0], Args: dateRangeArgs}}}
 	case PurchaseGoodsPayables:
 		plan.Steps = []QueryStep{
 			{Name: "headers", Query: Query{SQL: purchaseHeaderSQL, Args: dateRangeArgs}},
@@ -151,6 +205,8 @@ func BuildQueryPlanForProjection(key Key, period Period, projection ResultKind) 
 		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: grossProfitCustomerSQL, Args: dateRangeArgs}}}
 	case StockBalance:
 		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: stockBalanceSQL, Args: dateRangeArgs}}}
+	case StockBalanceNonnegative:
+		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: stockBalanceNonnegativeQuery(stockBalanceSQL), Args: dateRangeArgs}}}
 	case StockReorder:
 		plan.Steps = []QueryStep{{Name: "rows", Query: Query{SQL: stockReorderSQL}}}
 	case ARCustomerMovement:
@@ -429,6 +485,10 @@ left join latest_cost latest on latest.item_code = agg.ic_code
 where agg.qty_in <> 0 or agg.amount_in <> 0 or agg.qty_out <> 0 or agg.amount_out <> 0 or agg.balance_qty <> 0 or agg.balance_amount <> 0
 order by abs(agg.balance_amount) desc, agg.ic_code
 `
+
+func stockBalanceNonnegativeQuery(base string) string {
+	return "select * from (" + trimFinalOrderBy(base) + ") as stock_item where balance_amount >= 0\norder by abs(balance_amount) desc, ic_code"
+}
 
 const stockReorderSQL = `
 with reorder_config as (

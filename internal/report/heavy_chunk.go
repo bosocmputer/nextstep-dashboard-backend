@@ -20,7 +20,7 @@ const (
 // restart and prevents the boundaries from changing mid-run.
 func BuildChunkManifestQuery(key Key, period Period) (Query, int, error) {
 	switch key {
-	case StockBalance:
+	case StockBalance, StockBalanceNonnegative:
 		return Query{SQL: `select code as unit_key from ic_inventory where coalesce(item_type, 0) not in (1, 3) order by code`}, DefaultStockChunkSize, nil
 	case ARCustomerMovement:
 		return Query{SQL: fmt.Sprintf(`with manifest_source as (%s) select distinct cust_code as unit_key from manifest_source order by cust_code`, trimFinalOrderBy(arCustomerMovementSQL)), Args: []any{period.DateTo}}, DefaultARChunkSize, nil
@@ -37,12 +37,15 @@ func BuildChunkQueryPlan(key Key, period Period, projection ResultKind, unitKeys
 	}
 	plan := QueryPlan{ReportKey: key, Period: period}
 	switch key {
-	case StockBalance:
+	case StockBalance, StockBalanceNonnegative:
 		base := strings.Replace(stockBalanceSQL,
 			"where coalesce(i.item_type, 0) not in (1, 3)",
 			"where i.code = any($3) and coalesce(i.item_type, 0) not in (1, 3)", 1)
 		if base == stockBalanceSQL {
 			return QueryPlan{}, fmt.Errorf("stock chunk boundary could not be applied")
+		}
+		if key == StockBalanceNonnegative {
+			base = stockBalanceNonnegativeQuery(base)
 		}
 		if projection == ResultSummary {
 			base = summaryStockSQL(base)
@@ -72,7 +75,7 @@ func MergeChunkedSteps(key Key, projection ResultKind, chunks []map[string][]map
 			return map[string][]map[string]string{"rows": {}}, nil
 		}
 		switch key {
-		case StockBalance:
+		case StockBalance, StockBalanceNonnegative:
 			return map[string][]map[string]string{"rows": attachChunkMetrics(nil, map[string]string{
 				"item_count": "0", "balance_amount": "0", "amount_in": "0", "amount_out": "0", "row_count": "0",
 			})}, nil
@@ -92,7 +95,7 @@ func MergeChunkedSteps(key Key, projection ResultKind, chunks []map[string][]map
 		return merged, nil
 	}
 	switch key {
-	case StockBalance:
+	case StockBalance, StockBalanceNonnegative:
 		return mergeStockSummaryChunks(chunks)
 	case ARCustomerMovement:
 		return mergeARSummaryChunks(chunks)

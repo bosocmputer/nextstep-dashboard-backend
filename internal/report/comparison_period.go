@@ -9,6 +9,13 @@ import (
 // executive dashboard. The returned preset is CUSTOM because the comparison
 // range is already fully resolved and must not be interpreted again.
 func ResolveComparisonPeriod(period Period) (Period, error) {
+	if period.Preset == BusinessDay {
+		from, _, err := businessDayBounds(period)
+		if err != nil {
+			return Period{}, err
+		}
+		return businessDayWindow(from.AddDate(0, 0, -1), from), nil
+	}
 	from, err := time.Parse(time.DateOnly, period.DateFrom)
 	if err != nil {
 		return Period{}, errors.New("report comparison dateFrom is invalid")

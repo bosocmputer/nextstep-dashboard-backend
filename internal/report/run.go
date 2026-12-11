@@ -14,6 +14,7 @@ const (
 	SourceDashboard  Source = "DASHBOARD"
 	SourceSchedule   Source = "SCHEDULE"
 	SourceBackground Source = "BACKGROUND"
+	SourceAdmin      Source = "ADMIN"
 )
 
 type ResultKind string
@@ -82,6 +83,8 @@ type EnqueueInput struct {
 	IdempotencyKey       string
 	Period               Period
 	RequestedByRecipient *uuid.UUID
+	AdminActorHash       []byte
+	AdminRequestID       string
 	ResultKind           ResultKind
 	Priority             int
 	ExecutionKey         string

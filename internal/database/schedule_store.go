@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/bosocmputer/nextstep-dashboard-backend/internal/report"
@@ -76,6 +77,11 @@ func (store *ScheduleStore) Create(ctx context.Context, actorHash []byte, reques
 		}
 		return replay, nil
 	}
+	if slices.Contains(input.ReportKeys, report.StockBalanceNonnegative) {
+		if err := lockTenantRecipientScheduleMutation(ctx, tx, tenantID); err != nil {
+			return schedule.Schedule{}, err
+		}
+	}
 	var tenantExists bool
 	if err := tx.QueryRow(ctx, `select exists(select 1 from tenants where id = $1)`, tenantID).Scan(&tenantExists); err != nil {
 		return schedule.Schedule{}, fmt.Errorf("validate schedule tenant: %w", err)
@@ -85,9 +91,9 @@ func (store *ScheduleStore) Create(ctx context.Context, actorHash []byte, reques
 	}
 	var scheduleID uuid.UUID
 	if err := tx.QueryRow(ctx, `
-		insert into notification_schedules (tenant_id, name, status, local_time, timezone, period_preset, created_at, updated_at)
-		values ($1, $2, 'DRAFT', $3::time, $4, $5, $6, $6)
-		returning id`, tenantID, input.Name, input.LocalTime, input.Timezone, input.PeriodPreset, now).Scan(&scheduleID); err != nil {
+		insert into notification_schedules (tenant_id, name, status, local_time, timezone, period_preset, created_at, updated_at, business_day_cutoff)
+		values ($1, $2, 'DRAFT', $3::time, $4, $5, $6, $6, nullif($7, '')::time)
+		returning id`, tenantID, input.Name, input.LocalTime, input.Timezone, input.PeriodPreset, now, input.BusinessDayCutoff).Scan(&scheduleID); err != nil {
 		return schedule.Schedule{}, mapScheduleWriteError(err, "insert schedule")
 	}
 	if err := replaceScheduleChildren(ctx, tx, tenantID, scheduleID, input); err != nil {
@@ -188,8 +194,8 @@ func (store *ScheduleStore) Update(ctx context.Context, actorHash []byte, reques
 	if _, err := tx.Exec(ctx, `
 		update notification_schedules
 		set name = $3, local_time = $4::time, timezone = $5, period_preset = $6,
-		    version = version + 1, updated_at = $7
-		where tenant_id = $1 and id = $2`, tenantID, scheduleID, input.Name, input.LocalTime, input.Timezone, input.PeriodPreset, now); err != nil {
+		    version = version + 1, updated_at = $7, business_day_cutoff = nullif($8, '')::time
+		where tenant_id = $1 and id = $2`, tenantID, scheduleID, input.Name, input.LocalTime, input.Timezone, input.PeriodPreset, now, input.BusinessDayCutoff); err != nil {
 		return schedule.Schedule{}, mapScheduleWriteError(err, "update schedule")
 	}
 	if err := replaceScheduleChildren(ctx, tx, tenantID, scheduleID, input); err != nil {
@@ -554,7 +560,7 @@ func scheduleReadiness(ctx context.Context, queryer scheduleQuerier, tenantID uu
 
 const scheduleColumns = `
 s.id, s.tenant_id, s.name, s.status, to_char(s.local_time, 'HH24:MI'), s.timezone,
-s.period_preset, s.version, s.created_at, s.updated_at, s.archived_at,
+s.period_preset, coalesce(to_char(s.business_day_cutoff, 'HH24:MI'), ''), s.version, s.created_at, s.updated_at, s.archived_at,
 array(select d.day_of_week from notification_schedule_days d where d.schedule_id = s.id order by d.day_of_week),
 array(select r.report_key from notification_schedule_reports r where r.schedule_id = s.id order by r.position),
 array(select recipient.recipient_id from notification_schedule_recipients recipient where recipient.schedule_id = s.id order by recipient.recipient_id)`

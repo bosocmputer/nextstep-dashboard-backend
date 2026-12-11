@@ -32,7 +32,7 @@ func TestRenderFlexBuildsOneCompactPermissionFilteredBubble(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenderFlex() error = %v", err)
 	}
-	if len(payload) > maximumFlexPayloadBytes || strings.Count(string(payload), `"type":"bubble"`) != 1 || !strings.Contains(string(payload), "ดูภาพรวมร้าน") || !strings.Contains(string(payload), "สรุปผู้บริหาร") || !strings.Contains(string(payload), "ยอดขาย") {
+	if len(payload) > MaxFlexPayloadBytes || strings.Count(string(payload), `"type":"bubble"`) != 1 || !strings.Contains(string(payload), "ดูภาพรวมร้าน") || !strings.Contains(string(payload), "สรุปผู้บริหาร") || !strings.Contains(string(payload), "ยอดขาย") {
 		t.Fatalf("unexpected payload (%d bytes): %s", len(payload), payload)
 	}
 	if !strings.Contains(string(payload), `"size":"giga"`) || !strings.Contains(string(payload), "snapshotRunId=00000000-0000-0000-0000-000000000002") || !strings.Contains(string(payload), "10 ก.ค. 2569 · 22:30 น. เวลาไทย") || strings.Contains(string(payload), "UTC") {
@@ -125,7 +125,7 @@ func TestRenderFlexConstrainsLongTenantAndNumericText(t *testing.T) {
 	}
 }
 
-func TestRenderFlexSupportsTenReportsButRejectsElevenOrIncompleteMetrics(t *testing.T) {
+func TestRenderFlexSupportsThirteenReportsButRejectsFourteenOrIncompleteMetrics(t *testing.T) {
 	keys := report.Keys()
 	input := FlexInput{
 		TenantName: "Shop", Period: report.Period{DateFrom: "2026-07-01", DateTo: "2026-07-10"}, GeneratedAt: time.Now(),
@@ -139,14 +139,37 @@ func TestRenderFlexSupportsTenReportsButRejectsElevenOrIncompleteMetrics(t *test
 		input.Reports = append(input.Reports, item)
 	}
 	if _, err := RenderFlex(input); err != nil {
-		t.Fatalf("ten reports rejected: %v", err)
+		t.Fatalf("thirteen reports rejected: %v", err)
 	}
-	if payload, err := RenderFlex(input); err != nil || len(payload) > softFlexPayloadBytes {
-		t.Fatalf("ten-report payload = %d bytes, err = %v", len(payload), err)
+	payload, err := RenderFlex(input)
+	if err != nil || len(payload) > softFlexPayloadBytes {
+		t.Fatalf("thirteen-report payload = %d bytes, err = %v", len(payload), err)
+	}
+	if got := strings.Count(string(payload), "/report/"); got != len(keys) {
+		t.Fatalf("rendered %d report links, want %d", got, len(keys))
+	}
+	t.Logf("thirteen-report Flex payload: %d bytes", len(payload))
+	// Use the real route shape and mixed per-report periods used by scheduled delivery.
+	for i := range input.Reports {
+		input.Reports[i].ActionURL += "?snapshotRunId=00000000-0000-0000-0000-000000000001&deliveryRef=" + strings.Repeat("A", 43)
+		input.Reports[i].Period = input.Period
+	}
+	input.Reports[4].Period.DateTo = "2026-07-09"
+	mixed, err := RenderFlex(input)
+	if err != nil || len(mixed) >= MaxFlexPayloadBytes || strings.Count(string(mixed), "/report/") != len(keys) {
+		t.Fatalf("mixed delivery payload = %d bytes: %v", len(mixed), err)
+	}
+	t.Logf("thirteen-report mixed delivery payload: %d bytes", len(mixed))
+	for i := range input.Reports {
+		input.Reports[i].ActionURL += "&example=" + strings.Repeat("x", 350)
+	}
+	compact, err := RenderFlex(input)
+	if err != nil || len(compact) >= MaxFlexPayloadBytes || strings.Count(string(compact), "/report/") != len(keys) {
+		t.Fatalf("compact delivery payload = %d bytes: %v", len(compact), err)
 	}
 	input.Reports = append(input.Reports, flexReport(keys[0]))
 	if _, err := RenderFlex(input); err == nil {
-		t.Fatal("eleven reports accepted in one bubble")
+		t.Fatal("fourteen reports accepted in one bubble")
 	}
 	input.Reports = []FlexReport{{Key: report.SalesGoodsServices, Metrics: map[string]string{"document_count": "1"}}}
 	if _, err := RenderFlex(input); err == nil {

@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-09-22
+last_verified: 2026-12-11
 source_of_truth: [internal/worker/report_worker.go, internal/database/report_store.go, internal/database/schedule_execution_store.go, internal/notification/worker.go, internal/delivery/worker.go, internal/failure/catalog.go]
 tags: [backend, reports, queue, line]
 ---
@@ -13,6 +13,12 @@ tags: [backend, reports, queue, line]
 - `DETAIL` is created for explicit report-detail work and may retain pageable rows until their per-run expiry.
 - Summary query results are capped by the query plan; totals cover the source set while only bounded presentation rows cross JavaWS.
 - `QueryPlanFingerprint` covers normalized SQL, projection, dashboard builder source, formatter source, and contract versions to invalidate incompatible cache output automatically.
+
+Business-day report runs persist start and end instants at materialization. Workers and LINE use these fixed boundaries even if processing is delayed or the schedule is edited. Missing document times fail the business-day query rather than silently dropping those documents. Business-day runs have distinct query fingerprints from whole-date snapshots.
+
+Bill discount reads the positive header discount on qualifying sales bills. Below-cost sales compare each qualifying line's ex-VAT sales value with the recorded SML cost before allocating any bill-level discount. Their detail projections capture the associated bill lines in the same statement; scheduled summaries have no raw bill rows.
+
+The Admin tenant report tab inspects the current-period approved query plan and enqueues runs as `ADMIN`. These runs share SML admission controls, retain bounded detail results, are audited, and are excluded from Viewer snapshots and LINE scheduling.
 
 ## Scheduled Flow
 

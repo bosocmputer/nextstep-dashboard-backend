@@ -510,6 +510,10 @@ func reportRunResponse(run report.Run) map[string]any {
 	}
 	result["dateFrom"] = nullableString(run.Period.DateFrom)
 	result["dateTo"] = nullableString(run.Period.DateTo)
+	if run.Period.WindowStart != "" {
+		result["windowStart"] = run.Period.WindowStart
+		result["windowEnd"] = run.Period.WindowEnd
+	}
 	result["safeErrorCode"] = nullableString(run.SafeErrorCode)
 	result["safeErrorMessage"] = nullableString(run.SafeErrorMessage)
 	if run.QueuePosition > 0 {

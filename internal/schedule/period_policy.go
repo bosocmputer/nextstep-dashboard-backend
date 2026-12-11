@@ -42,7 +42,34 @@ func (policy PeriodPolicy) EnabledFor(tenantID uuid.UUID) bool {
 	return ok
 }
 
-func ResolveEffectivePeriod(preset report.Preset, mode report.ParameterKind, location *time.Location, runAt time.Time) (report.Period, error) {
+func ValidatePeriodChoice(preset report.Preset, cutoff string) (string, error) {
+	switch preset {
+	case report.Yesterday, report.TodayToNow, report.MonthToDate, report.AsOfRun:
+		return "", nil
+	case report.BusinessDay:
+		if _, err := time.Parse("15:04", cutoff); err != nil || len(cutoff) != 5 {
+			return "", &ValidationError{Field: "businessDayCutoff", Code: "INVALID_CUTOFF"}
+		}
+		return cutoff, nil
+	default:
+		return "", &ValidationError{Field: "periodPreset", Code: "INVALID_PERIOD_PRESET"}
+	}
+}
+
+func ResolveScheduledPeriod(preset report.Preset, cutoff string, location *time.Location, runAt time.Time) (report.Period, error) {
+	if preset == report.BusinessDay {
+		return report.ResolveBusinessDay(cutoff, location, runAt)
+	}
+	return report.ResolvePeriod(preset, location, runAt, nil, nil)
+}
+
+func ResolveEffectivePeriod(preset report.Preset, mode report.ParameterKind, location *time.Location, runAt time.Time, cutoff ...string) (report.Period, error) {
+	if preset == report.BusinessDay && mode == report.DateRange {
+		if len(cutoff) != 1 {
+			return report.Period{}, &ValidationError{Field: "businessDayCutoff", Code: "INVALID_CUTOFF"}
+		}
+		return report.ResolveBusinessDay(cutoff[0], location, runAt)
+	}
 	effectivePreset := preset
 	switch mode {
 	case report.DateRange:
@@ -61,7 +88,7 @@ func ResolveEffectivePeriod(preset report.Preset, mode report.ParameterKind, loc
 	return report.ResolvePeriod(effectivePreset, location, runAt, nil, nil)
 }
 
-func (policy PeriodPolicy) Resolve(tenantID uuid.UUID, preset report.Preset, mode report.ParameterKind, location *time.Location, runAt time.Time) (period report.Period, err error) {
+func (policy PeriodPolicy) Resolve(tenantID uuid.UUID, preset report.Preset, mode report.ParameterKind, location *time.Location, runAt time.Time, cutoff ...string) (period report.Period, err error) {
 	result := "LEGACY"
 	defer func() {
 		if err != nil {
@@ -71,9 +98,9 @@ func (policy PeriodPolicy) Resolve(tenantID uuid.UUID, preset report.Preset, mod
 			policy.observer(preset, mode, result)
 		}
 	}()
-	if !policy.EnabledFor(tenantID) {
+	if preset != report.BusinessDay && !policy.EnabledFor(tenantID) {
 		return report.ResolvePeriod(preset, location, runAt, nil, nil)
 	}
 	result = "SMART"
-	return ResolveEffectivePeriod(preset, mode, location, runAt)
+	return ResolveEffectivePeriod(preset, mode, location, runAt, cutoff...)
 }
