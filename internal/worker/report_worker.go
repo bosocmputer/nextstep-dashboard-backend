@@ -110,10 +110,7 @@ func (worker *ReportWorker) ProcessOne(ctx context.Context) error {
 	if err := worker.store.MarkRunning(ctx, run.ID, worker.workerID, reportLeaseDuration, startedAt); err != nil {
 		return err
 	}
-	totalProgressSteps := 5
-	if report.ComparisonSupported(run.ReportKey, run.Period) {
-		totalProgressSteps = 6
-	}
+	totalProgressSteps := reportProgressSteps(run)
 	if err := worker.store.UpdateProgress(ctx, run.ID, worker.workerID, report.ProgressConnecting, 1, totalProgressSteps, worker.now().UTC()); err != nil {
 		return err
 	}
@@ -194,7 +191,7 @@ func (worker *ReportWorker) execute(ctx context.Context, run report.Run) (report
 	if projection == "" { // Compatibility for pre-projection runs already queued during rollout.
 		projection = report.ResultDetail
 	}
-	if projection == report.ResultSummary && !worker.summaryQueriesEnabled {
+	if projection == report.ResultSummary && run.Source != report.SourceAdmin && !worker.summaryQueriesEnabled {
 		projection = report.ResultDetail
 	}
 	totalTimeout := worker.executionTimeout(run, definition, projection)
@@ -214,12 +211,16 @@ func (worker *ReportWorker) execute(ctx context.Context, run report.Run) (report
 	if worker.shouldUseChunks(run, definition, projection) {
 		return worker.executeChunked(executionCtx, run, definition, connection, projection)
 	}
-	plan, err := report.BuildQueryPlanForProjection(run.ReportKey, run.Period, projection)
+	buildPlan := report.BuildQueryPlanForProjection
+	if run.Source == report.SourceAdmin {
+		buildPlan = report.BuildAdminPreviewQueryPlan
+	}
+	plan, err := buildPlan(run.ReportKey, run.Period, projection)
 	if err != nil {
 		return report.SummaryResult{}, &executionFailure{Code: "REPORT_CONTRACT_INVALID", Stage: failure.StageBuildReport}
 	}
 	consistency := report.ConsistencyStatement
-	if len(plan.Steps) > 1 || report.ComparisonSupported(run.ReportKey, run.Period) {
+	if len(plan.Steps) > 1 || reportProgressSteps(run) == 6 {
 		consistency = report.ConsistencySerialWindow
 	}
 	if metadataStore, ok := worker.store.(SourceConsistencyStore); ok {
@@ -227,10 +228,7 @@ func (worker *ReportWorker) execute(ctx context.Context, run report.Run) (report
 			return report.SummaryResult{}, &executionFailure{Code: "REPORT_PROGRESS_FAILED", Stage: failure.StageQueueExecution, Retryable: true}
 		}
 	}
-	totalProgressSteps := 5
-	if report.ComparisonSupported(run.ReportKey, run.Period) {
-		totalProgressSteps = 6
-	}
+	totalProgressSteps := reportProgressSteps(run)
 	if err := worker.store.UpdateProgress(executionCtx, run.ID, worker.workerID, report.ProgressQueryingCurrent, 2, totalProgressSteps, worker.now().UTC()); err != nil {
 		return report.SummaryResult{}, &executionFailure{Code: "REPORT_PROGRESS_FAILED", Stage: failure.StageQueueExecution, Retryable: true}
 	}
@@ -241,6 +239,10 @@ func (worker *ReportWorker) execute(ctx context.Context, run report.Run) (report
 	summary, err := report.Summarize(run.ReportKey, stepRows)
 	if err != nil {
 		return report.SummaryResult{}, &executionFailure{Code: "REPORT_OUTPUT_INVALID", Stage: failure.StageBuildReport}
+	}
+
+	if run.Source == report.SourceAdmin {
+		return summary, nil
 	}
 
 	comparisonPeriod, err := report.ResolveComparisonPeriod(run.Period)
@@ -285,6 +287,16 @@ func (worker *ReportWorker) execute(ctx context.Context, run report.Run) (report
 	return summary, nil
 }
 
+func reportProgressSteps(run report.Run) int {
+	if run.Source == report.SourceAdmin {
+		return 4 // Connect, query, save and complete the preview.
+	}
+	if report.ComparisonSupported(run.ReportKey, run.Period) {
+		return 6
+	}
+	return 5
+}
+
 func (worker *ReportWorker) executionTimeout(run report.Run, definition report.Definition, projection report.ResultKind) time.Duration {
 	usesSummaryBudget := run.Source == report.SourceSchedule || run.Source == report.SourceBackground || run.ResultKind == report.ResultSummary
 	totalTimeout := definition.DetailTotalTimeout
@@ -304,7 +316,7 @@ func (worker *ReportWorker) executionTimeout(run report.Run, definition report.D
 }
 
 func (worker *ReportWorker) shouldUseChunks(run report.Run, definition report.Definition, projection report.ResultKind) bool {
-	if !worker.heavyChunkEnabled || !definition.ChunkSafe || len(worker.heavyChunkTargets) == 0 {
+	if run.Source == report.SourceAdmin || !worker.heavyChunkEnabled || !definition.ChunkSafe || len(worker.heavyChunkTargets) == 0 {
 		return false
 	}
 	if run.Source == report.SourceSchedule && !worker.scheduleChunkEnabled {

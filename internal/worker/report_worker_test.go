@@ -676,3 +676,32 @@ func TestReportWorkerAcceptsScientificNotationFromDATA1DetailFallback(t *testing
 		})
 	}
 }
+
+func TestAdminReportWorkerExecutesOnlyTheDisplayedPreviewStatements(t *testing.T) {
+	now := time.Date(2026, 12, 12, 8, 0, 0, 0, time.UTC)
+	store := &fakeRunStore{run: report.Run{
+		ID: uuid.New(), TenantID: uuid.New(), ReportKey: report.PurchaseGoodsPayables,
+		Source: report.SourceAdmin, Status: report.StatusClaimed, ResultKind: report.ResultSummary,
+		Period: report.Period{Preset: report.Custom, DateFrom: "2026-12-01", DateTo: "2026-12-11"},
+	}}
+	var sent []string
+	worker := NewReportWorker(store, connectionProviderFunc(func(context.Context, uuid.UUID) (sml.Connection, error) {
+		return sml.Connection{}, nil
+	}), queryClientFunc(func(_ context.Context, _ sml.Connection, sql string) ([]map[string]string, error) {
+		sent = append(sent, sql)
+		return nil, nil
+	}), "worker-preview", func() time.Time { return now })
+	if err := worker.ProcessOne(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := report.BuildAdminPreviewQueryPlan(store.run.ReportKey, store.run.Period, report.ResultSummary)
+	if err != nil || len(sent) != len(plan.Steps) || store.completed == nil || store.persistRows {
+		t.Fatalf("preview steps=%d, sent=%d, completed=%t, rows saved=%t, error=%v", len(plan.Steps), len(sent), store.completed != nil, store.persistRows, err)
+	}
+	for index, step := range plan.Steps {
+		want, err := report.RenderSQL(step.Query)
+		if err != nil || sent[index] != want || !strings.HasSuffix(sent[index], "\nLIMIT 10") {
+			t.Fatalf("sent SQL step %d differs from the approved preview: %v", index, err)
+		}
+	}
+}

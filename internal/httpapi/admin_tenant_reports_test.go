@@ -59,7 +59,7 @@ func TestAdminTenantReportsOnlyExecuteApprovedPlans(t *testing.T) {
 	if response := request(http.MethodPost, path+"/query-plan", body, false); response.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous inspection: %d", response.Code)
 	}
-	if response := request(http.MethodPost, path+"/query-plan", body, true); response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "bill_lines") {
+	if response := request(http.MethodPost, path+"/query-plan", body, true); response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "bill_lines") || !strings.Contains(response.Body.String(), "LIMIT 10") {
 		t.Fatalf("approved query plan: %d, %s", response.Code, response.Body)
 	}
 	if response := request(http.MethodPost, path+"/runs", `{"projection":"DETAIL","sql":"select 1"}`, true); response.Code != http.StatusUnprocessableEntity || store.input.TenantID != uuid.Nil {
