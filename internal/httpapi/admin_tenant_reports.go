@@ -71,7 +71,7 @@ func registerAdminTenantReportRoutes(router chi.Router, auth AdminAuthenticator,
 				}
 				return
 			}
-			plan, err := report.BuildQueryPlanForProjection(definition.Key, period, input.Projection)
+			plan, err := report.BuildAdminPreviewQueryPlan(definition.Key, period, input.Projection)
 			if handleViewerReportError(response, request, err) {
 				return
 			}
@@ -115,7 +115,7 @@ func registerAdminTenantReportRoutes(router chi.Router, auth AdminAuthenticator,
 		response.Header().Set("Cache-Control", "no-store")
 		result := map[string]any{"run": reportRunResponse(run)}
 		if run.ResultKind == report.ResultDetail && run.Status == report.StatusSucceeded {
-			page, err := store.ListRows(request.Context(), run.ID, 0, 10, now)
+			page, err := store.ListRows(request.Context(), run.ID, 0, report.AdminPreviewRowLimit, now)
 			if handleViewerReportError(response, request, err) {
 				return
 			}

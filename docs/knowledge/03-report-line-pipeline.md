@@ -18,7 +18,7 @@ Business-day report runs persist start and end instants at materialization. Work
 
 Bill discount reads the positive header discount on qualifying sales bills. Below-cost sales compare each qualifying line's ex-VAT sales value with the recorded SML cost before allocating any bill-level discount. Their detail projections capture the associated bill lines in the same statement; scheduled summaries have no raw bill rows.
 
-The Admin tenant report tab inspects the current-period approved query plan and enqueues runs as `ADMIN`. These runs share SML admission controls, retain bounded detail results, are audited, and are excluded from Viewer snapshots and LINE scheduling.
+The Admin tenant report tab inspects the current-period approved query plan and enqueues runs as `ADMIN`. Preview inspection and execution use the same plan and limit each SML statement to 10 result rows, with no comparison or chunk queries. Detail totals describe the sample; summary aggregates still cover the selected period. These runs share SML admission controls, are audited, and are excluded from Viewer snapshots and LINE scheduling.
 
 ## Scheduled Flow
 
